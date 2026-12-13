@@ -1,0 +1,289 @@
+'use client';
+
+import React, { useEffect, useState } from 'react';
+import { PasswordInput } from '@/components/PasswordInput';
+import { ImageUploader } from '@/components/ImageUploader';
+import { apiFetch } from '@/lib/client-api';
+
+interface Settings {
+  minimumOrderAmount: number;
+  defaultDeliveryCharge: number;
+  supportPhone: string;
+  supportWhatsapp: string;
+  supportEmail: string;
+  aboutText: string;
+}
+
+interface Banner {
+  id: string;
+  title: string;
+  imageUrl: string;
+  isActive: boolean;
+}
+
+export default function MainAdminSettingsPage() {
+  const [settings, setSettings] = useState<Settings | null>(null);
+  const [banners, setBanners] = useState<Banner[]>([]);
+  const [bannerTitle, setBannerTitle] = useState('');
+  const [bannerUrl, setBannerUrl] = useState('');
+  const [bannerError, setBannerError] = useState<string | null>(null);
+  const [savedMsg, setSavedMsg] = useState<string | null>(null);
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [pwdError, setPwdError] = useState<string | null>(null);
+  const [pwdMsg, setPwdMsg] = useState<string | null>(null);
+
+  const loadSettings = async () => {
+    const res = await apiFetch<{ settings: Settings; banners: Banner[] }>('/api/admin/settings');
+    setSettings(res.settings);
+    setBanners(res.banners);
+  };
+
+  useEffect(() => {
+    let active = true;
+    apiFetch<{ settings: Settings; banners: Banner[] }>('/api/admin/settings')
+      .then((res) => {
+        if (!active) return;
+        setSettings(res.settings);
+        setBanners(res.banners);
+      })
+      .catch(console.error);
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!settings) return;
+    setSavedMsg(null);
+    await apiFetch('/api/admin/settings', {
+      method: 'PATCH',
+      body: JSON.stringify(settings),
+    });
+    setSavedMsg('Platform settings saved.');
+  };
+
+  const handleAddBanner = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBannerError(null);
+    if (!bannerUrl) {
+      setBannerError('Please upload a banner image first.');
+      return;
+    }
+    try {
+      await apiFetch('/api/admin/banners', {
+        method: 'POST',
+        body: JSON.stringify({ title: bannerTitle, imageUrl: bannerUrl }),
+      });
+      setBannerTitle('');
+      setBannerUrl('');
+      await loadSettings();
+    } catch (err) {
+      setBannerError(err instanceof Error ? err.message : 'Failed to add banner');
+    }
+  };
+
+  const handleDeleteBanner = async (id: string) => {
+    await apiFetch(`/api/admin/banners?id=${id}`, { method: 'DELETE' });
+    await loadSettings();
+  };
+
+  const handleChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPwdError(null);
+    setPwdMsg(null);
+    try {
+      const res = await apiFetch<{ message: string }>('/api/auth/change-password', {
+        method: 'PATCH',
+        body: JSON.stringify({ currentPassword, newPassword }),
+      });
+      setPwdMsg(res.message);
+      setCurrentPassword('');
+      setNewPassword('');
+    } catch (err) {
+      setPwdError(err instanceof Error ? err.message : 'Failed to change password');
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900">Application Settings</h1>
+          <p className="text-sm text-slate-500">Manage delivery defaults, minimum order amount, support links, and homepage banners. (Privacy Policy &amp; Terms are managed in code.)</p>
+        </div>
+
+        {savedMsg && (
+          <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm text-emerald-700">
+            {savedMsg}
+          </div>
+        )}
+
+        {settings && (
+          <form onSubmit={handleSave} className="rounded-xl border border-slate-200 bg-white p-5 space-y-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label className="mb-1 block text-xs font-semibold uppercase text-slate-500">Minimum Order Amount (₹)</label>
+                <input
+                  type="number"
+                  min={0}
+                  placeholder="e.g. 100"
+                  value={settings.minimumOrderAmount || ''}
+                  onChange={(e) => setSettings({ ...settings, minimumOrderAmount: Number(e.target.value) || 0 })}
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm placeholder:text-slate-400"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold uppercase text-slate-500">Default Delivery Charge (₹)</label>
+                <input
+                  type="number"
+                  min={0}
+                  placeholder="e.g. 40"
+                  value={settings.defaultDeliveryCharge || ''}
+                  onChange={(e) => setSettings({ ...settings, defaultDeliveryCharge: Number(e.target.value) || 0 })}
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm placeholder:text-slate-400"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold uppercase text-slate-500">Support Phone</label>
+                <input
+                  type="text"
+                  placeholder="e.g. +91 98765 43210"
+                  value={settings.supportPhone}
+                  onChange={(e) => setSettings({ ...settings, supportPhone: e.target.value })}
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm placeholder:text-slate-400"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold uppercase text-slate-500">Support WhatsApp Number</label>
+                <input
+                  type="text"
+                  placeholder="e.g. 919876543210"
+                  value={settings.supportWhatsapp}
+                  onChange={(e) => setSettings({ ...settings, supportWhatsapp: e.target.value })}
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm placeholder:text-slate-400"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-semibold uppercase text-slate-500">About Eatsquad</label>
+              <textarea
+                rows={3}
+                placeholder="Write a short introduction about Eatsquad for your customers..."
+                value={settings.aboutText}
+                onChange={(e) => setSettings({ ...settings, aboutText: e.target.value })}
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm placeholder:text-slate-400"
+              />
+            </div>
+
+            <button className="w-full rounded-lg bg-amber-400 px-5 py-2.5 text-sm font-bold text-slate-950 hover:bg-amber-500 sm:w-auto">
+              Save Settings
+            </button>
+          </form>
+        )}
+
+        {/* Banners */}
+        <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-4">
+          <h2 className="text-base font-bold text-slate-900">Homepage Promotional Banners</h2>
+          {bannerError && (
+            <div className="rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2 text-sm text-rose-700">
+              {bannerError}
+            </div>
+          )}
+          <form onSubmit={handleAddBanner} className="space-y-3">
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold uppercase text-slate-500">
+                  Banner Title *
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. Local Favourites"
+                  value={bannerTitle}
+                  onChange={(e) => setBannerTitle(e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm placeholder:text-slate-400"
+                />
+              </div>
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold uppercase text-slate-500">
+                  Banner Image *
+                </label>
+                <ImageUploader
+                  value={bannerUrl}
+                  onChange={setBannerUrl}
+                  folder="eatsquad/banners"
+                  label="Upload Banner"
+                />
+              </div>
+            </div>
+            <button className="w-full rounded-lg bg-slate-900 px-5 py-2.5 text-sm font-bold text-white hover:bg-slate-800 sm:w-auto">
+              Add Banner
+            </button>
+          </form>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {banners.map((b) => (
+              <div key={b.id} className="overflow-hidden rounded-lg border border-slate-200 bg-slate-50 text-sm">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={b.imageUrl}
+                  alt={b.title}
+                  className="h-28 w-full object-cover"
+                />
+                <div className="flex items-center justify-between p-3">
+                  <div className="truncate pr-2 font-semibold text-slate-900">{b.title}</div>
+                  <button
+                    onClick={() => handleDeleteBanner(b.id)}
+                    className="text-xs font-semibold text-rose-600 hover:underline"
+                  >
+                    Remove
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Main Admin Password Change */}
+        <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-4">
+          <h2 className="text-base font-bold text-slate-900">Main Admin Security &amp; Password</h2>
+          {pwdError && (
+            <div className="rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2 text-sm text-rose-700">
+              {pwdError}
+            </div>
+          )}
+          {pwdMsg && (
+            <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-sm text-emerald-700">
+              {pwdMsg}
+            </div>
+          )}
+          <form onSubmit={handleChangePassword} className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_auto] lg:items-end">
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold uppercase text-slate-500">Current Password</label>
+              <PasswordInput
+                required
+                value={currentPassword}
+                onChange={(e) => setCurrentPassword(e.target.value)}
+                className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm"
+              />
+            </div>
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold uppercase text-slate-500">New Password</label>
+              <PasswordInput
+                required
+                minLength={6}
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm"
+              />
+            </div>
+            <button className="w-full rounded-lg bg-slate-900 px-5 py-2.5 text-sm font-bold text-white hover:bg-slate-800 sm:col-span-2 lg:col-span-1 lg:w-auto">
+              Update Main Admin Password
+            </button>
+          </form>
+        </div>
+      </div>
+  );
+}

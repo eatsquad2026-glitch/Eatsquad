@@ -1,0 +1,242 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum UserRole {
+  CUSTOMER
+  MAIN_ADMIN
+  BRANCH_ADMIN
+}
+
+enum TokenType {
+  EMAIL_VERIFY
+  PASSWORD_RESET
+}
+
+enum OrderStatus {
+  PLACED
+  CONFIRMED
+  PREPARING
+  READY_FOR_DELIVERY
+  OUT_FOR_DELIVERY
+  DELIVERED
+  REJECTED
+  CANCELLED
+}
+
+enum PaymentStatus {
+  PENDING
+  COLLECTED
+}
+
+model User {
+  id              String    @id @default(cuid())
+  name            String
+  email           String    @unique
+  phone           String?
+  passwordHash    String?
+  googleId        String?   @unique
+  emailVerified   Boolean   @default(false)
+  emailVerifiedAt DateTime?
+  role            UserRole  @default(CUSTOMER)
+  isActive        Boolean   @default(true)
+  deletedAt       DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  // Strict branch isolation for BRANCH_ADMIN accounts
+  branchId String?
+  branch   Branch? @relation(fields: [branchId], references: [id], onDelete: SetNull)
+
+  addresses CustomerAddress[]
+  orders    Order[]           @relation("CustomerOrders")
+
+  @@index([role])
+  @@index([branchId])
+}
+
+model VerificationToken {
+  id         String    @id @default(cuid())
+  identifier String
+  token      String    @unique
+  type       TokenType
+  expiresAt  DateTime
+  createdAt  DateTime  @default(now())
+
+  @@index([identifier, type])
+}
+
+model City {
+  id             String   @id @default(cuid())
+  name           String   @unique
+  deliveryCharge Int      @default(40) // INR
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  branches  Branch[]
+  addresses CustomerAddress[]
+  orders    Order[]
+}
+
+model Branch {
+  id              String   @id @default(cuid())
+  cityId          String
+  city            City     @relation(fields: [cityId], references: [id], onDelete: Restrict)
+  name            String
+  description     String?
+  imageUrl        String?
+  address         String
+  phone           String
+  whatsappNumber  String?
+  isServiceActive Boolean  @default(true) // Main Admin toggle
+  isOpen          Boolean  @default(true) // Branch Admin live open/closed toggle
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  admins     User[]
+  categories Category[]
+  menuItems  MenuItem[]
+  orders     Order[]
+  banners    Banner[]
+
+  @@index([cityId, isServiceActive])
+}
+
+model Category {
+  id        String   @id @default(cuid())
+  branchId  String?
+  branch    Branch?  @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  name      String
+  sortOrder Int      @default(0)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  menuItems MenuItem[]
+
+  @@index([branchId, isActive])
+}
+
+model MenuItem {
+  id          String   @id @default(cuid())
+  branchId    String
+  branch      Branch   @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  categoryId  String
+  category    Category @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  name        String
+  description String?
+  imageUrl    String?
+  price       Int // INR
+  isVeg       Boolean  @default(true)
+  isAvailable Boolean  @default(true)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  orderItems OrderItem[]
+
+  @@index([branchId, isActive, isAvailable])
+  @@index([categoryId])
+}
+
+model CustomerAddress {
+  id           String   @id @default(cuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  cityId       String
+  city         City     @relation(fields: [cityId], references: [id], onDelete: Restrict)
+  label        String   @default("Home")
+  addressLine  String
+  landmark     String?
+  contactPhone String
+  isDefault    Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([userId])
+}
+
+model Order {
+  id                   String        @id @default(cuid())
+  orderNumber          Int           @unique @default(autoincrement())
+  orderCode            String        @unique // e.g. ES-1001
+  customerId           String
+  customer             User          @relation("CustomerOrders", fields: [customerId], references: [id], onDelete: Restrict)
+  branchId             String
+  branch               Branch        @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  cityId               String
+  city                 City          @relation(fields: [cityId], references: [id], onDelete: Restrict)
+  deliveryAddress      String
+  contactPhone         String
+  deliveryInstructions String?
+  subtotal             Int // INR
+  deliveryCharge       Int // INR
+  totalAmount          Int // INR
+  status               OrderStatus   @default(PLACED)
+  paymentMethod        String        @default("COD")
+  paymentStatus        PaymentStatus @default(PENDING)
+  cashCollectedAt      DateTime?
+  rejectReason         String?
+  cancelReason         String?
+
+  placedAt         DateTime  @default(now())
+  confirmedAt      DateTime?
+  preparingAt      DateTime?
+  readyAt          DateTime?
+  outForDeliveryAt DateTime?
+  deliveredAt      DateTime?
+  rejectedAt       DateTime?
+  cancelledAt      DateTime?
+  updatedAt        DateTime  @updatedAt
+
+  items OrderItem[]
+
+  @@index([branchId, status])
+  @@index([customerId, placedAt])
+  @@index([cityId])
+}
+
+model OrderItem {
+  id         String   @id @default(cuid())
+  orderId    String
+  order      Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  menuItemId String
+  menuItem   MenuItem @relation(fields: [menuItemId], references: [id], onDelete: Restrict)
+  itemName   String
+  unitPrice  Int // INR snapshot
+  quantity   Int
+  lineTotal  Int // INR snapshot
+  isVeg      Boolean
+
+  @@index([orderId])
+}
+
+model Banner {
+  id             String   @id @default(cuid())
+  title          String
+  imageUrl       String
+  targetBranchId String?
+  targetBranch   Branch?  @relation(fields: [targetBranchId], references: [id], onDelete: SetNull)
+  sortOrder      Int      @default(0)
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+model PlatformSetting {
+  id                    String   @id @default("default")
+  minimumOrderAmount    Int      @default(0) // INR
+  defaultDeliveryCharge Int      @default(0) // INR
+  supportPhone          String   @default("")
+  supportWhatsapp       String   @default("")
+  supportEmail          String   @default("")
+  aboutText             String   @default("")
+  updatedAt             DateTime @updatedAt
+}

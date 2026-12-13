@@ -1,0 +1,196 @@
+'use client';
+
+import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { StatusBadge } from '@/components/StatusBadge';
+import { apiFetch } from '@/lib/client-api';
+
+interface BranchDashboardData {
+  branch: {
+    id: string;
+    name: string;
+    isOpen: boolean;
+    isServiceActive: boolean;
+    city: { name: string };
+  };
+  stats: {
+    totalOrders: number;
+    todayOrders: number;
+    newOrders: number;
+    pendingOrders: number;
+    completedOrders: number;
+    cancelledOrders: number;
+    dailySales: number;
+    monthlySales: number;
+  };
+  recentOrders: {
+    id: string;
+    orderCode: string;
+    status: string;
+    totalAmount: number;
+    customer: { name: string };
+  }[];
+}
+
+export default function BranchDashboardPage() {
+  const [data, setData] = useState<BranchDashboardData | null>(null);
+
+  const loadDashboard = async () => {
+    const res = await apiFetch<BranchDashboardData>('/api/branch/dashboard');
+    setData(res);
+  };
+
+  useEffect(() => {
+    let active = true;
+    apiFetch<BranchDashboardData>('/api/branch/dashboard')
+      .then((res) => {
+        if (active) setData(res);
+      })
+      .catch(console.error);
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const toggleOpenStatus = async () => {
+    if (!data) return;
+    await apiFetch('/api/branch/status', {
+      method: 'PATCH',
+      body: JSON.stringify({ isOpen: !data.branch.isOpen }),
+    });
+    await loadDashboard();
+  };
+
+  return (
+    <div className="space-y-6">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+              {data?.branch.name ?? 'Branch'} Dashboard
+            </h1>
+            <p className="mt-0.5 text-sm text-slate-500">
+              {data?.branch.city.name ?? ''} · Manage your daily orders, menu, and cash records.
+            </p>
+          </div>
+          {data && (
+            <button
+              type="button"
+              onClick={toggleOpenStatus}
+              className={`w-full rounded-xl px-4 py-2.5 text-sm font-bold shadow-2xs transition sm:w-auto ${
+                data.branch.isOpen
+                  ? 'bg-emerald-600 text-white hover:bg-emerald-700'
+                  : 'bg-rose-600 text-white hover:bg-rose-700'
+              }`}
+            >
+              {data.branch.isOpen ? 'Branch Open (Tap to Close)' : 'Branch Closed (Tap to Open)'}
+            </button>
+          )}
+        </div>
+
+        {/* KPI Grid */}
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+          <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs sm:p-5">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+              Today&apos;s Orders
+            </div>
+            <div className="mt-2 text-2xl font-extrabold text-slate-900 sm:text-3xl">
+              {data?.stats.todayOrders ?? '—'}
+            </div>
+          </div>
+          <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs sm:p-5">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+              Pending Orders
+            </div>
+            <div className="mt-2 text-2xl font-extrabold text-amber-600 sm:text-3xl">
+              {data?.stats.pendingOrders ?? '—'}
+            </div>
+          </div>
+          <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs sm:p-5">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+              Done / Cancelled
+            </div>
+            <div className="mt-2 text-xl font-extrabold text-slate-900 sm:text-2xl">
+              {data ? `${data.stats.completedOrders} / ${data.stats.cancelledOrders}` : '—'}
+            </div>
+          </div>
+          <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs sm:p-5">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+              Today&apos;s Sales
+            </div>
+            <div className="mt-2 truncate text-xl font-extrabold text-emerald-700 sm:text-2xl">
+              ₹{data?.stats.dailySales ?? 0}
+            </div>
+            <div className="mt-0.5 text-[11px] text-slate-400">
+              Month: ₹{data?.stats.monthlySales ?? 0}
+            </div>
+          </div>
+        </div>
+
+        {/* Recent Orders */}
+        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xs">
+          <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
+            <h2 className="text-base font-bold text-slate-900">Recent Branch Orders</h2>
+            <Link href="/branch/orders" className="text-xs font-semibold text-amber-600 hover:underline">
+              Manage orders →
+            </Link>
+          </div>
+
+          {/* Mobile Cards (< sm) */}
+          <div className="divide-y divide-slate-100 sm:hidden">
+            {data?.recentOrders.map((o) => (
+              <div key={o.id} className="flex items-center justify-between gap-3 p-4">
+                <div className="min-w-0">
+                  <div className="font-bold text-slate-900">{o.orderCode}</div>
+                  <div className="truncate text-xs text-slate-500">{o.customer.name}</div>
+                </div>
+                <div className="flex shrink-0 flex-col items-end gap-1">
+                  <span className="text-sm font-bold text-slate-900">₹{o.totalAmount}</span>
+                  <StatusBadge status={o.status} />
+                </div>
+              </div>
+            ))}
+            {data && data.recentOrders.length === 0 && (
+              <div className="py-8 text-center text-sm text-slate-400">
+                No orders for your branch yet.
+              </div>
+            )}
+          </div>
+
+          {/* Tablet & Desktop Table (sm+) */}
+          <div className="hidden overflow-x-auto sm:block">
+            <table className="w-full text-left text-sm">
+              <thead>
+                <tr className="border-b border-slate-200 bg-slate-50/50 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  <th className="py-3 pr-3 pl-5">Order</th>
+                  <th className="px-3 py-3">Customer</th>
+                  <th className="px-3 py-3 text-right">Total</th>
+                  <th className="py-3 pr-5 pl-3 text-right">Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {data?.recentOrders.map((o) => (
+                  <tr key={o.id} className="hover:bg-slate-50/70">
+                    <td className="py-3 pr-3 pl-5 font-semibold text-slate-900">{o.orderCode}</td>
+                    <td className="px-3 py-3 text-slate-600">{o.customer.name}</td>
+                    <td className="px-3 py-3 text-right font-bold text-slate-900">
+                      ₹{o.totalAmount}
+                    </td>
+                    <td className="py-3 pr-5 pl-3 text-right">
+                      <StatusBadge status={o.status} />
+                    </td>
+                  </tr>
+                ))}
+                {data && data.recentOrders.length === 0 && (
+                  <tr>
+                    <td colSpan={4} className="py-8 text-center text-slate-400">
+                      No orders for your branch yet.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+  );
+}

@@ -1,0 +1,389 @@
+class UserModel {
+  final String id;
+  final String name;
+  final String email;
+  final String? phone;
+  final String role;
+
+  const UserModel({
+    required this.id,
+    required this.name,
+    required this.email,
+    this.phone,
+    required this.role,
+  });
+
+  factory UserModel.fromJson(Map<String, dynamic> json) {
+    return UserModel(
+      id: json['id'] as String,
+      name: (json['name'] as String?) ?? '',
+      email: (json['email'] as String?) ?? '',
+      phone: json['phone'] as String?,
+      role: (json['role'] as String?) ?? 'CUSTOMER',
+    );
+  }
+}
+
+class CityModel {
+  final String id;
+  final String name;
+  final int deliveryCharge;
+
+  const CityModel({
+    required this.id,
+    required this.name,
+    required this.deliveryCharge,
+  });
+
+  factory CityModel.fromJson(Map<String, dynamic> json) {
+    return CityModel(
+      id: json['id'] as String,
+      name: json['name'] as String,
+      deliveryCharge: (json['deliveryCharge'] as num?)?.toInt() ?? 0,
+    );
+  }
+}
+
+class BannerModel {
+  final String id;
+  final String title;
+  final String imageUrl;
+  final String? targetBranchId;
+
+  const BannerModel({
+    required this.id,
+    required this.title,
+    required this.imageUrl,
+    this.targetBranchId,
+  });
+
+  factory BannerModel.fromJson(Map<String, dynamic> json) {
+    return BannerModel(
+      id: json['id'] as String,
+      title: (json['title'] as String?) ?? '',
+      imageUrl: (json['imageUrl'] as String?) ?? '',
+      targetBranchId: json['targetBranchId'] as String?,
+    );
+  }
+}
+
+class BranchModel {
+  final String id;
+  final String cityId;
+  final String name;
+  final String? description;
+  final String? imageUrl;
+  final String address;
+  final String phone;
+  final bool isOpen;
+  final CityModel? city;
+
+  const BranchModel({
+    required this.id,
+    required this.cityId,
+    required this.name,
+    this.description,
+    this.imageUrl,
+    required this.address,
+    required this.phone,
+    required this.isOpen,
+    this.city,
+  });
+
+  factory BranchModel.fromJson(Map<String, dynamic> json) {
+    return BranchModel(
+      id: json['id'] as String,
+      cityId: (json['cityId'] as String?) ?? '',
+      name: (json['name'] as String?) ?? '',
+      description: json['description'] as String?,
+      imageUrl: json['imageUrl'] as String?,
+      address: (json['address'] as String?) ?? '',
+      phone: (json['phone'] as String?) ?? '',
+      isOpen: (json['isOpen'] as bool?) ?? true,
+      city: json['city'] != null
+          ? CityModel.fromJson(json['city'] as Map<String, dynamic>)
+          : null,
+    );
+  }
+}
+
+class CategoryModel {
+  final String id;
+  final String name;
+
+  const CategoryModel({required this.id, required this.name});
+
+  factory CategoryModel.fromJson(Map<String, dynamic> json) {
+    return CategoryModel(
+      id: json['id'] as String,
+      name: (json['name'] as String?) ?? '',
+    );
+  }
+}
+
+class MenuItemModel {
+  final String id;
+  final String branchId;
+  final String categoryId;
+  final String categoryName;
+  final String name;
+  final String? description;
+  final String? imageUrl;
+  final int price;
+  final bool isVeg;
+  final bool isAvailable;
+
+  const MenuItemModel({
+    required this.id,
+    required this.branchId,
+    required this.categoryId,
+    required this.categoryName,
+    required this.name,
+    this.description,
+    this.imageUrl,
+    required this.price,
+    required this.isVeg,
+    required this.isAvailable,
+  });
+
+  factory MenuItemModel.fromJson(Map<String, dynamic> json) {
+    final cat = json['category'] as Map<String, dynamic>?;
+    return MenuItemModel(
+      id: json['id'] as String,
+      branchId: (json['branchId'] as String?) ?? '',
+      categoryId: (json['categoryId'] as String?) ?? (cat?['id'] as String? ?? ''),
+      categoryName: (cat?['name'] as String?) ?? '',
+      name: (json['name'] as String?) ?? '',
+      description: json['description'] as String?,
+      imageUrl: json['imageUrl'] as String?,
+      price: (json['price'] as num?)?.toInt() ?? 0,
+      isVeg: (json['isVeg'] as bool?) ?? true,
+      isAvailable: (json['isAvailable'] as bool?) ?? true,
+    );
+  }
+}
+
+class CustomerAddressModel {
+  final String id;
+  final String cityId;
+  final String cityName;
+  final int cityDeliveryCharge;
+  final String label;
+  final String addressLine;
+  final String? landmark;
+  final String contactPhone;
+  final bool isDefault;
+
+  const CustomerAddressModel({
+    required this.id,
+    required this.cityId,
+    required this.cityName,
+    required this.cityDeliveryCharge,
+    required this.label,
+    required this.addressLine,
+    this.landmark,
+    required this.contactPhone,
+    required this.isDefault,
+  });
+
+  factory CustomerAddressModel.fromJson(Map<String, dynamic> json) {
+    final city = json['city'] as Map<String, dynamic>?;
+    return CustomerAddressModel(
+      id: json['id'] as String,
+      cityId: (json['cityId'] as String?) ?? '',
+      cityName: (city?['name'] as String?) ?? '',
+      cityDeliveryCharge: (city?['deliveryCharge'] as num?)?.toInt() ?? 0,
+      label: (json['label'] as String?) ?? 'Home',
+      addressLine: (json['addressLine'] as String?) ?? '',
+      landmark: json['landmark'] as String?,
+      contactPhone: (json['contactPhone'] as String?) ?? '',
+      isDefault: (json['isDefault'] as bool?) ?? false,
+    );
+  }
+
+  String get formattedAddress {
+    if (landmark != null && landmark!.trim().isNotEmpty) {
+      return '$addressLine (Near ${landmark!.trim()}), $cityName';
+    }
+    return '$addressLine, $cityName';
+  }
+}
+
+class OrderItemModel {
+  final String id;
+  final String itemName;
+  final int unitPrice;
+  final int quantity;
+  final int lineTotal;
+  final bool isVeg;
+
+  const OrderItemModel({
+    required this.id,
+    required this.itemName,
+    required this.unitPrice,
+    required this.quantity,
+    required this.lineTotal,
+    required this.isVeg,
+  });
+
+  factory OrderItemModel.fromJson(Map<String, dynamic> json) {
+    return OrderItemModel(
+      id: (json['id'] as String?) ?? '',
+      itemName: (json['itemName'] as String?) ?? '',
+      unitPrice: (json['unitPrice'] as num?)?.toInt() ?? 0,
+      quantity: (json['quantity'] as num?)?.toInt() ?? 1,
+      lineTotal: (json['lineTotal'] as num?)?.toInt() ?? 0,
+      isVeg: (json['isVeg'] as bool?) ?? true,
+    );
+  }
+}
+
+class OrderModel {
+  final String id;
+  final String orderCode;
+  final String branchId;
+  final String branchName;
+  final String? branchPhone;
+  final String cityName;
+  final String deliveryAddress;
+  final String contactPhone;
+  final String? deliveryInstructions;
+  final int subtotal;
+  final int deliveryCharge;
+  final int totalAmount;
+  final String status;
+  final String paymentMethod;
+  final String paymentStatus;
+  final String? rejectReason;
+  final String? cancelReason;
+  final DateTime placedAt;
+  final List<OrderItemModel> items;
+
+  const OrderModel({
+    required this.id,
+    required this.orderCode,
+    required this.branchId,
+    required this.branchName,
+    this.branchPhone,
+    required this.cityName,
+    required this.deliveryAddress,
+    required this.contactPhone,
+    this.deliveryInstructions,
+    required this.subtotal,
+    required this.deliveryCharge,
+    required this.totalAmount,
+    required this.status,
+    required this.paymentMethod,
+    required this.paymentStatus,
+    this.rejectReason,
+    this.cancelReason,
+    required this.placedAt,
+    required this.items,
+  });
+
+  bool get isActive =>
+      !['DELIVERED', 'REJECTED', 'CANCELLED'].contains(status);
+
+  bool get canCancel => status == 'PLACED';
+
+  factory OrderModel.fromJson(Map<String, dynamic> json) {
+    final branch = json['branch'] as Map<String, dynamic>?;
+    final city = json['city'] as Map<String, dynamic>?;
+    final rawItems = (json['items'] as List<dynamic>?) ?? [];
+    return OrderModel(
+      id: json['id'] as String,
+      orderCode: (json['orderCode'] as String?) ?? '',
+      branchId: (json['branchId'] as String?) ?? (branch?['id'] as String? ?? ''),
+      branchName: (branch?['name'] as String?) ?? 'Restaurant',
+      branchPhone: branch?['phone'] as String?,
+      cityName: (city?['name'] as String?) ?? '',
+      deliveryAddress: (json['deliveryAddress'] as String?) ?? '',
+      contactPhone: (json['contactPhone'] as String?) ?? '',
+      deliveryInstructions: json['deliveryInstructions'] as String?,
+      subtotal: (json['subtotal'] as num?)?.toInt() ?? 0,
+      deliveryCharge: (json['deliveryCharge'] as num?)?.toInt() ?? 0,
+      totalAmount: (json['totalAmount'] as num?)?.toInt() ?? 0,
+      status: (json['status'] as String?) ?? 'PLACED',
+      paymentMethod: (json['paymentMethod'] as String?) ?? 'COD',
+      paymentStatus: (json['paymentStatus'] as String?) ?? 'PENDING',
+      rejectReason: json['rejectReason'] as String?,
+      cancelReason: json['cancelReason'] as String?,
+      placedAt: DateTime.tryParse((json['placedAt'] as String?) ?? '') ??
+          DateTime.now(),
+      items: rawItems
+          .map((e) => OrderItemModel.fromJson(e as Map<String, dynamic>))
+          .toList(),
+    );
+  }
+}
+
+class PlatformSettingsModel {
+  final int minimumOrderAmount;
+  final int defaultDeliveryCharge;
+  final String supportPhone;
+  final String supportWhatsapp;
+  final String supportEmail;
+  final String aboutText;
+
+  const PlatformSettingsModel({
+    this.minimumOrderAmount = 0,
+    this.defaultDeliveryCharge = 0,
+    this.supportPhone = '',
+    this.supportWhatsapp = '',
+    this.supportEmail = '',
+    this.aboutText = '',
+  });
+
+  factory PlatformSettingsModel.fromJson(Map<String, dynamic>? json) {
+    if (json == null) return const PlatformSettingsModel();
+    return PlatformSettingsModel(
+      minimumOrderAmount: (json['minimumOrderAmount'] as num?)?.toInt() ?? 0,
+      defaultDeliveryCharge:
+          (json['defaultDeliveryCharge'] as num?)?.toInt() ?? 0,
+      supportPhone: (json['supportPhone'] as String?) ?? '',
+      supportWhatsapp: (json['supportWhatsapp'] as String?) ?? '',
+      supportEmail: (json['supportEmail'] as String?) ?? '',
+      aboutText: (json['aboutText'] as String?) ?? '',
+    );
+  }
+}
+
+class LegalSection {
+  final String heading;
+  final String body;
+
+  const LegalSection({required this.heading, required this.body});
+
+  factory LegalSection.fromJson(Map<String, dynamic> json) {
+    return LegalSection(
+      heading: (json['heading'] as String?) ?? '',
+      body: (json['body'] as String?) ?? '',
+    );
+  }
+}
+
+class LegalDocModel {
+  final String title;
+  final String lastUpdated;
+  final List<LegalSection> sections;
+
+  const LegalDocModel({
+    required this.title,
+    required this.lastUpdated,
+    required this.sections,
+  });
+
+  factory LegalDocModel.fromJson(Map<String, dynamic>? json, String fallbackTitle) {
+    if (json == null) {
+      return LegalDocModel(title: fallbackTitle, lastUpdated: '', sections: const []);
+    }
+    final raw = (json['sections'] as List<dynamic>?) ?? [];
+    return LegalDocModel(
+      title: (json['title'] as String?) ?? fallbackTitle,
+      lastUpdated: (json['lastUpdated'] as String?) ?? '',
+      sections: raw
+          .map((s) => LegalSection.fromJson(s as Map<String, dynamic>))
+          .toList(),
+    );
+  }
+}
