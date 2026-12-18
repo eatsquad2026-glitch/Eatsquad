@@ -56,7 +56,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     (
       'DELIVERED',
       'Delivered',
-      'Order delivered â€” enjoy your meal!',
+      'Order delivered — enjoy your meal!',
     ),
   ];
 
@@ -218,16 +218,19 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                         width: double.infinity,
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFFFF1F2),
+                          color: const Color(0xFF1F1215),
                           borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: const Color(0xFFFECDD3)),
+                          border: Border.all(
+                            color: const Color(0xFFEF4444)
+                                .withValues(alpha: 0.45),
+                          ),
                         ),
                         child: Text(
                           _order.status == 'REJECTED'
                               ? 'Order Rejected${_order.rejectReason != null ? ': ${_order.rejectReason}' : ''}'
                               : 'Order Cancelled${_order.cancelReason != null ? ': ${_order.cancelReason}' : ''}',
                           style: const TextStyle(
-                            color: Color(0xFF9F1239),
+                            color: Color(0xFFFCA5A5),
                             fontWeight: FontWeight.w700,
                             fontSize: 13.5,
                           ),
@@ -255,16 +258,19 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                                           ? (isCurrent
                                                 ? EatsquadColors.amber
                                                 : EatsquadColors.veg)
-                                          : const Color(0xFFE2E8F0),
+                                          : EatsquadColors.darkElevated,
+                                      border: reached
+                                          ? null
+                                          : Border.all(
+                                              color: EatsquadColors.border,
+                                            ),
                                     ),
                                     child: Icon(
                                       reached ? Icons.check : Icons.circle,
-                                      size: reached ? 14 : 8,
+                                      size: reached ? 14 : 6,
                                       color: reached
-                                          ? (isCurrent
-                                                ? EatsquadColors.textPrimary
-                                                : Colors.white)
-                                          : const Color(0xFF94A3B8),
+                                          ? const Color(0xFF0A0B0E)
+                                          : const Color(0xFF4B5563),
                                     ),
                                   ),
                                   if (!isLast)
@@ -273,7 +279,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                                       height: 30,
                                       color: stageIdx > i
                                           ? EatsquadColors.veg
-                                          : const Color(0xFFE2E8F0),
+                                          : EatsquadColors.border,
                                     ),
                                 ],
                               ),
@@ -317,16 +323,20 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                       const SizedBox(height: 8),
                       SizedBox(
                         width: double.infinity,
+                        height: 44,
                         child: OutlinedButton(
                           onPressed: _cancelling ? null : _cancelOrder,
                           style: OutlinedButton.styleFrom(
-                            foregroundColor: EatsquadColors.nonVeg,
-                            side: const BorderSide(color: Color(0xFFFECDD3)),
+                            backgroundColor: EatsquadColors.darkElevated,
+                            foregroundColor: const Color(0xFFFCA5A5),
+                            side: const BorderSide(color: EatsquadColors.border),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
                           ),
                           child: Text(
-                            _cancelling
-                                ? 'Cancelling...'
-                                : 'Cancel Order (Before Confirmation)',
+                            _cancelling ? 'Cancelling...' : 'Cancel Order',
+                            style: const TextStyle(fontWeight: FontWeight.w700),
                           ),
                         ),
                       ),
@@ -357,36 +367,36 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                         padding: const EdgeInsets.only(bottom: 10),
                         child: Row(
                           children: [
-                            VegNonVegIndicator(isVeg: item.isVeg, size: 14),
-                            const SizedBox(width: 8),
                             Expanded(
                               child: Text(
-                                '${item.itemName} Ã— ${item.quantity}',
+                                '${item.itemName} × ${item.quantity}',
                                 style: const TextStyle(
                                   fontWeight: FontWeight.w600,
                                   fontSize: 13.5,
+                                  color: Colors.white,
                                 ),
                               ),
                             ),
                             Text(
-                              'â‚¹${item.lineTotal}',
+                              '₹${item.lineTotal}',
                               style: const TextStyle(
                                 fontWeight: FontWeight.w700,
                                 fontSize: 13.5,
+                                color: Colors.white,
                               ),
                             ),
                           ],
                         ),
                       ),
                     ),
-                    const Divider(height: 18),
-                    _row('Subtotal', 'â‚¹${_order.subtotal}'),
+                    const Divider(height: 18, color: EatsquadColors.border),
+                    _row('Subtotal', '₹${_order.subtotal}'),
                     const SizedBox(height: 6),
-                    _row('Delivery', 'â‚¹${_order.deliveryCharge}'),
+                    _row('Delivery', '₹${_order.deliveryCharge}'),
                     const SizedBox(height: 8),
                     _row(
                       'Total (${_order.paymentMethod})',
-                      'â‚¹${_order.totalAmount}',
+                      '₹${_order.totalAmount}',
                       bold: true,
                     ),
                   ],
@@ -427,14 +437,8 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                     ),
                     if (_order.deliveryInstructions != null &&
                         _order.deliveryInstructions!.isNotEmpty) ...[
-                      const SizedBox(height: 4),
-                      Text(
-                        'Instructions: ${_order.deliveryInstructions}',
-                        style: const TextStyle(
-                          fontSize: 12.5,
-                          color: EatsquadColors.textSecondary,
-                        ),
-                      ),
+                      const SizedBox(height: 8),
+                      ..._buildInstructionWidgets(_order.deliveryInstructions!),
                     ],
                   ],
                 ),
@@ -451,6 +455,54 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
         ),
       ),
     );
+  }
+
+  List<Widget> _buildInstructionWidgets(String raw) {
+    final mapMatch = RegExp(r'Map Pin:\s*(https?://\S+)').firstMatch(raw);
+    final mapUrl = mapMatch?.group(1);
+    final cleanNote = raw
+        .replaceAll(RegExp(r'\s*\|\s*Map Pin:\s*https?://\S+'), '')
+        .replaceAll(RegExp(r'Map Pin:\s*https?://\S+'), '')
+        .trim();
+
+    return [
+      if (cleanNote.isNotEmpty)
+        Text(
+          'Notes: $cleanNote',
+          style: const TextStyle(
+            fontSize: 12.5,
+            color: EatsquadColors.textSecondary,
+          ),
+        ),
+      if (mapUrl != null) ...[
+        if (cleanNote.isNotEmpty) const SizedBox(height: 8),
+        InkWell(
+          onTap: () => launchUrl(
+            Uri.parse(mapUrl),
+            mode: LaunchMode.externalApplication,
+          ),
+          child: const Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.location_on_outlined,
+                size: 15,
+                color: EatsquadColors.amber,
+              ),
+              SizedBox(width: 5),
+              Text(
+                'View Delivery Pin on Google Maps',
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                  color: EatsquadColors.amber,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    ];
   }
 
   Widget _row(String label, String value, {bool bold = false}) {
@@ -471,7 +523,8 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
           value,
           style: TextStyle(
             fontWeight: FontWeight.w800,
-            fontSize: bold ? 16 : 13.5,
+            fontSize: bold ? 17 : 13.5,
+            color: bold ? EatsquadColors.amber : Colors.white,
           ),
         ),
       ],

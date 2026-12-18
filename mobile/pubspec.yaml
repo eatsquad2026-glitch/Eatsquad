@@ -40,6 +40,7 @@ dependencies:
   url_launcher: ^6.3.3
   google_sign_in: ^7.2.0
   app_links: ^7.2.2
+  geolocator: ^14.2.0
 
 dev_dependencies:
   flutter_test:
@@ -70,6 +71,13 @@ flutter:
     - assets/onboarding/slide2.jpg
     - assets/onboarding/slide3.jpg
     - assets/onboarding/login_bg.jpg
+    - assets/home/hero_biryani.jpg
+    - assets/home/cat_biryani.jpg
+    - assets/home/cat_burgers.jpg
+    - assets/home/cat_pizza.jpg
+    - assets/home/cat_indian.jpg
+    - assets/home/cat_drinks.jpg
+    - assets/home/banner_burger.jpg
 
   # To add assets to your application, add an assets section, like this:
   # assets:

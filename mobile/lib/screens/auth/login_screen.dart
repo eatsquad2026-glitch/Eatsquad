@@ -12,16 +12,19 @@ class LoginScreen extends StatefulWidget {
   State<LoginScreen> createState() => _LoginScreenState();
 }
 
-class _LoginScreenState extends State<LoginScreen> {
+class _LoginScreenState extends State<LoginScreen>
+    with WidgetsBindingObserver {
   final AppLinks _appLinks = AppLinks();
   StreamSubscription<Uri>? _linkSub;
   bool _loading = false;
+  bool _handlingCallback = false;
   String? _error;
   bool _precached = false;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _initDeepLinks();
   }
 
@@ -36,8 +39,20 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _linkSub?.cancel();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && _loading && !_handlingCallback) {
+      Future.delayed(const Duration(milliseconds: 900), () {
+        if (mounted && _loading && !_handlingCallback) {
+          setState(() => _loading = false);
+        }
+      });
+    }
   }
 
   void _initDeepLinks() {
@@ -67,6 +82,7 @@ class _LoginScreenState extends State<LoginScreen> {
     if (token == null || token.isEmpty) return;
 
     if (mounted) {
+      _handlingCallback = true;
       setState(() {
         _loading = true;
         _error = null;
@@ -82,6 +98,7 @@ class _LoginScreenState extends State<LoginScreen> {
         });
       }
     } finally {
+      _handlingCallback = false;
       if (mounted) setState(() => _loading = false);
     }
   }

@@ -67,6 +67,20 @@ class BannerModel {
   }
 }
 
+class OpeningHourSlot {
+  final String open;
+  final String close;
+
+  const OpeningHourSlot({required this.open, required this.close});
+
+  factory OpeningHourSlot.fromJson(Map<String, dynamic> json) {
+    return OpeningHourSlot(
+      open: (json['open'] as String?) ?? '',
+      close: (json['close'] as String?) ?? '',
+    );
+  }
+}
+
 class BranchModel {
   final String id;
   final String cityId;
@@ -77,6 +91,11 @@ class BranchModel {
   final String phone;
   final bool isOpen;
   final CityModel? city;
+  final double? distanceKm;
+  final int? deliveryCharge;
+  final double deliveryRadiusKm;
+  final int perKmCharge;
+  final List<OpeningHourSlot> openingHours;
 
   const BranchModel({
     required this.id,
@@ -88,9 +107,15 @@ class BranchModel {
     required this.phone,
     required this.isOpen,
     this.city,
+    this.distanceKm,
+    this.deliveryCharge,
+    this.deliveryRadiusKm = 5,
+    this.perKmCharge = 15,
+    this.openingHours = const [],
   });
 
   factory BranchModel.fromJson(Map<String, dynamic> json) {
+    final rawHours = (json['openingHours'] as List<dynamic>?) ?? [];
     return BranchModel(
       id: json['id'] as String,
       cityId: (json['cityId'] as String?) ?? '',
@@ -103,6 +128,14 @@ class BranchModel {
       city: json['city'] != null
           ? CityModel.fromJson(json['city'] as Map<String, dynamic>)
           : null,
+      distanceKm: (json['distanceKm'] as num?)?.toDouble(),
+      deliveryCharge: (json['deliveryCharge'] as num?)?.toInt(),
+      deliveryRadiusKm: (json['deliveryRadiusKm'] as num?)?.toDouble() ?? 5,
+      perKmCharge: (json['perKmCharge'] as num?)?.toInt() ?? 15,
+      openingHours: rawHours
+          .whereType<Map<String, dynamic>>()
+          .map(OpeningHourSlot.fromJson)
+          .toList(),
     );
   }
 }
@@ -216,6 +249,7 @@ class OrderItemModel {
   final int quantity;
   final int lineTotal;
   final bool isVeg;
+  final String? imageUrl;
 
   const OrderItemModel({
     required this.id,
@@ -224,9 +258,11 @@ class OrderItemModel {
     required this.quantity,
     required this.lineTotal,
     required this.isVeg,
+    this.imageUrl,
   });
 
   factory OrderItemModel.fromJson(Map<String, dynamic> json) {
+    final menuItem = json['menuItem'] as Map<String, dynamic>?;
     return OrderItemModel(
       id: (json['id'] as String?) ?? '',
       itemName: (json['itemName'] as String?) ?? '',
@@ -234,6 +270,7 @@ class OrderItemModel {
       quantity: (json['quantity'] as num?)?.toInt() ?? 1,
       lineTotal: (json['lineTotal'] as num?)?.toInt() ?? 0,
       isVeg: (json['isVeg'] as bool?) ?? true,
+      imageUrl: menuItem?['imageUrl'] as String?,
     );
   }
 }
@@ -243,6 +280,7 @@ class OrderModel {
   final String orderCode;
   final String branchId;
   final String branchName;
+  final String? branchImageUrl;
   final String? branchPhone;
   final String cityName;
   final String deliveryAddress;
@@ -264,6 +302,7 @@ class OrderModel {
     required this.orderCode,
     required this.branchId,
     required this.branchName,
+    this.branchImageUrl,
     this.branchPhone,
     required this.cityName,
     required this.deliveryAddress,
@@ -295,6 +334,7 @@ class OrderModel {
       orderCode: (json['orderCode'] as String?) ?? '',
       branchId: (json['branchId'] as String?) ?? (branch?['id'] as String? ?? ''),
       branchName: (branch?['name'] as String?) ?? 'Restaurant',
+      branchImageUrl: branch?['imageUrl'] as String?,
       branchPhone: branch?['phone'] as String?,
       cityName: (city?['name'] as String?) ?? '',
       deliveryAddress: (json['deliveryAddress'] as String?) ?? '',

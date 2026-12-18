@@ -18,6 +18,9 @@ class AuthStore extends ChangeNotifier {
   UserModel? _user;
   String? _selectedCityId;
   bool _googleInitialized = false;
+  double? _latitude;
+  double? _longitude;
+  bool _locationResolved = false;
 
   AuthStore({required this.api});
 
@@ -26,6 +29,9 @@ class AuthStore extends ChangeNotifier {
   bool get isAuthenticated => _user != null;
   UserModel? get user => _user;
   String? get selectedCityId => _selectedCityId;
+  double? get latitude => _latitude;
+  double? get longitude => _longitude;
+  bool get locationResolved => _locationResolved;
 
   Future<void> init() async {
     final prefs = await SharedPreferences.getInstance();
@@ -69,6 +75,18 @@ class AuthStore extends ChangeNotifier {
   Future<void> setSelectedCity(String cityId) async {
     _selectedCityId = cityId;
     await _prefs?.setString(_cityIdKey, cityId);
+    notifyListeners();
+  }
+
+  void setLocation(double lat, double lng) {
+    _latitude = lat;
+    _longitude = lng;
+    _locationResolved = true;
+    notifyListeners();
+  }
+
+  void skipLocation() {
+    _locationResolved = true;
     notifyListeners();
   }
 

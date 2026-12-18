@@ -72,7 +72,7 @@ class OrdersScreenState extends State<OrdersScreen> {
   Widget build(BuildContext context) {
     if (_loading) {
       return const Center(
-        child: CircularProgressIndicator(color: EatsquadColors.amberDark),
+        child: CircularProgressIndicator(color: EatsquadColors.amber),
       );
     }
 
@@ -83,7 +83,11 @@ class OrdersScreenState extends State<OrdersScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(_error!, textAlign: TextAlign.center),
+              Text(
+                _error!,
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: EatsquadColors.textSecondary),
+              ),
               const SizedBox(height: 12),
               ElevatedButton(
                 onPressed: loadOrders,
@@ -103,22 +107,27 @@ class OrdersScreenState extends State<OrdersScreen> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Container(
-                width: 72,
-                height: 72,
+                width: 80,
+                height: 80,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF1F5F9),
-                  borderRadius: BorderRadius.circular(22),
+                  color: EatsquadColors.darkSurface,
+                  borderRadius: BorderRadius.circular(24),
+                  border: Border.all(color: EatsquadColors.border),
                 ),
                 child: const Icon(
                   Icons.receipt_long_outlined,
-                  size: 34,
-                  color: EatsquadColors.textSecondary,
+                  size: 36,
+                  color: EatsquadColors.amber,
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 18),
               const Text(
                 'No orders yet',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+                style: TextStyle(
+                  fontSize: 19,
+                  fontWeight: FontWeight.w800,
+                  color: Colors.white,
+                ),
               ),
               const SizedBox(height: 6),
               const Text(
@@ -139,10 +148,11 @@ class OrdersScreenState extends State<OrdersScreen> {
     final pastOrders = _orders.where((o) => !o.isActive).toList();
 
     return RefreshIndicator(
-      color: EatsquadColors.amberDark,
+      color: EatsquadColors.amber,
+      backgroundColor: EatsquadColors.darkSurface,
       onRefresh: loadOrders,
       child: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
         children: [
           if (activeOrders.isNotEmpty) ...[
             const Text(
@@ -156,7 +166,7 @@ class OrdersScreenState extends State<OrdersScreen> {
             ),
             const SizedBox(height: 10),
             ...activeOrders.map(_buildOrderCard),
-            const SizedBox(height: 16),
+            const SizedBox(height: 18),
           ],
           if (pastOrders.isNotEmpty) ...[
             const Text(
@@ -177,71 +187,181 @@ class OrdersScreenState extends State<OrdersScreen> {
   }
 
   Widget _buildOrderCard(OrderModel order) {
-    final summary = order.items
-        .map((i) => '${i.itemName} Ã— ${i.quantity}')
-        .join(', ');
+    final previewItems = order.items.take(3).toList();
+    final remainingCount = order.items.length - previewItems.length;
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Card(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Material(
+        color: EatsquadColors.darkSurface,
+        borderRadius: BorderRadius.circular(20),
         child: InkWell(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(20),
           onTap: () => _openDetail(order),
-          child: Padding(
-            padding: const EdgeInsets.all(15),
+          child: Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: EatsquadColors.border),
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Color(0xFF171B23), Color(0xFF12151B)],
+              ),
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                // Header: Shop Logo + Name + Order Code + Status Pill
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(
-                      order.orderCode,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w800,
-                        fontSize: 15,
+                    Container(
+                      width: 56,
+                      height: 56,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF0A0B0E),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: EatsquadColors.amber.withValues(alpha: 0.3),
+                        ),
+                      ),
+                      padding: const EdgeInsets.all(5),
+                      clipBehavior: Clip.antiAlias,
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(9),
+                        child: (order.branchImageUrl != null &&
+                                order.branchImageUrl!.trim().isNotEmpty)
+                            ? Image.network(
+                                order.branchImageUrl!,
+                                fit: BoxFit.contain,
+                                errorBuilder: (_, _, _) => Image.asset(
+                                  'assets/home/hero_biryani.jpg',
+                                  fit: BoxFit.cover,
+                                ),
+                              )
+                            : Image.asset(
+                                'assets/home/hero_biryani.jpg',
+                                fit: BoxFit.cover,
+                              ),
                       ),
                     ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            order.branchName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 17,
+                              fontWeight: FontWeight.w800,
+                              color: Colors.white,
+                            ),
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            order.orderCode,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: EatsquadColors.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
                     OrderStatusPill(status: order.status),
                   ],
                 ),
-                const SizedBox(height: 6),
-                Text(
-                  order.branchName,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w700,
-                    fontSize: 14,
-                    color: EatsquadColors.textPrimary,
+                const SizedBox(height: 14),
+                const Divider(height: 1, color: EatsquadColors.border),
+                const SizedBox(height: 14),
+
+                // Item Rows with Photos
+                ...previewItems.map(
+                  (item) => Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: Row(
+                      children: [
+                        NetworkThumb(
+                          url: item.imageUrl,
+                          width: 48,
+                          height: 48,
+                          borderRadius: 10,
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            '${item.itemName} × ${item.quantity}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w600,
+                              color: Color(0xFFE5E7EB),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          '₹${item.lineTotal}',
+                          style: const TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w700,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  summary,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 12.5,
-                    color: EatsquadColors.textSecondary,
+                if (remainingCount > 0)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Text(
+                      '+ $remainingCount more ${remainingCount == 1 ? 'item' : 'items'}',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: EatsquadColors.textSecondary,
+                      ),
+                    ),
                   ),
-                ),
-                const Divider(height: 18),
+
+                const Divider(height: 16, color: EatsquadColors.border),
+
+                // Footer: Total + Track / View Details
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      'â‚¹${order.totalAmount} Â· COD',
+                      '₹${order.totalAmount} • ${order.paymentMethod}',
                       style: const TextStyle(
                         fontWeight: FontWeight.w800,
-                        fontSize: 14,
+                        fontSize: 15.5,
+                        color: Colors.white,
                       ),
                     ),
-                    const Text(
-                      'View Status â†’',
-                      style: TextStyle(
-                        color: EatsquadColors.amberDark,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 12.5,
-                      ),
+                    Row(
+                      children: [
+                        Text(
+                          order.isActive ? 'Track Order' : 'View Details',
+                          style: const TextStyle(
+                            color: EatsquadColors.amber,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 13.5,
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        const Icon(
+                          Icons.arrow_forward_rounded,
+                          size: 16,
+                          color: EatsquadColors.amber,
+                        ),
+                      ],
                     ),
                   ],
                 ),

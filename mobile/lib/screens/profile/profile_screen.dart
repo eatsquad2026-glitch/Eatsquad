@@ -36,16 +36,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: const Color(0xFF151821),
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
       builder: (ctx) => Padding(
         padding: EdgeInsets.only(
           left: 20,
           right: 20,
           top: 20,
-          bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
+          bottom: MediaQuery.of(ctx).viewInsets.bottom + 24,
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -53,22 +53,29 @@ class _ProfileScreenState extends State<ProfileScreen> {
           children: [
             const Text(
               'Edit Profile',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+                color: Colors.white,
+              ),
             ),
             const SizedBox(height: 16),
             TextField(
               controller: nameCtrl,
+              style: const TextStyle(color: Colors.white),
               decoration: const InputDecoration(labelText: 'Full Name'),
             ),
             const SizedBox(height: 12),
             TextField(
               controller: phoneCtrl,
               keyboardType: TextInputType.phone,
+              style: const TextStyle(color: Colors.white),
               decoration: const InputDecoration(labelText: 'Mobile Number'),
             ),
             const SizedBox(height: 18),
             SizedBox(
               width: double.infinity,
+              height: 48,
               child: ElevatedButton(
                 onPressed: () async {
                   try {
@@ -98,7 +105,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final raw = widget.settings.supportWhatsapp.replaceAll(RegExp(r'\D'), '');
     if (raw.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Support WhatsApp number is not configured yet.')),
+        const SnackBar(
+          content: Text('Support WhatsApp number is not configured yet.'),
+        ),
       );
       return;
     }
@@ -112,48 +121,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final phone = widget.settings.supportPhone.trim();
     if (phone.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Support phone number is not configured yet.')),
+        const SnackBar(
+          content: Text('Support phone number is not configured yet.'),
+        ),
       );
       return;
     }
     final uri = Uri.parse('tel:$phone');
     await launchUrl(uri);
-  }
-
-  Future<void> _confirmDeleteAccount() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Delete Account?'),
-        content: const Text(
-          'This will permanently deactivate your Eatsquad customer account and sign you out.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            style: TextButton.styleFrom(foregroundColor: EatsquadColors.nonVeg),
-            child: const Text('Delete Account'),
-          ),
-        ],
-      ),
-    );
-
-    if (confirmed == true) {
-      try {
-        await widget.authStore.deleteAccount();
-        widget.cartStore.clear();
-      } catch (e) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(e.toString())),
-          );
-        }
-      }
-    }
   }
 
   @override
@@ -162,198 +137,420 @@ class _ProfileScreenState extends State<ProfileScreen> {
       listenable: widget.authStore,
       builder: (context, _) {
         final user = widget.authStore.user;
-        return ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Row(
+        final initial =
+            (user?.name.isNotEmpty == true ? user!.name[0] : 'E').toUpperCase();
+
+        return Container(
+          color: const Color(0xFF0B0D12),
+          child: SafeArea(
+            bottom: false,
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 28),
+              children: [
+                // Header + top-right blended food graphic overlapping above the user card
+                Stack(
+                  clipBehavior: Clip.none,
                   children: [
-                    CircleAvatar(
-                      radius: 26,
-                      backgroundColor: EatsquadColors.darkBg,
-                      child: Text(
-                        (user?.name.isNotEmpty == true ? user!.name[0] : 'E')
-                            .toUpperCase(),
-                        style: const TextStyle(
-                          color: EatsquadColors.amber,
-                          fontSize: 20,
-                          fontWeight: FontWeight.w800,
+                    Positioned(
+                      right: -6,
+                      top: 26,
+                      width: 155,
+                      height: 155,
+                      child: IgnorePointer(
+                        child: ShaderMask(
+                          shaderCallback: (rect) => const RadialGradient(
+                            center: Alignment(0.15, -0.05),
+                            radius: 0.78,
+                            colors: [
+                              Colors.white,
+                              Colors.white,
+                              Colors.transparent,
+                            ],
+                            stops: [0.0, 0.58, 1.0],
+                          ).createShader(rect),
+                          blendMode: BlendMode.dstIn,
+                          child: Opacity(
+                            opacity: 0.92,
+                            child: Image.asset(
+                              'assets/home/banner_burger.jpg',
+                              fit: BoxFit.cover,
+                            ),
+                          ),
                         ),
                       ),
                     ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            user?.name ?? 'Customer',
-                            style: const TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w800,
-                            ),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Image.asset(
+                          'assets/brand/logo-horizontal.png',
+                          height: 40,
+                          fit: BoxFit.contain,
+                        ),
+                        const SizedBox(height: 14),
+                        const Text(
+                          'My Profile',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 26,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -0.4,
                           ),
-                          const SizedBox(height: 2),
-                          Text(
-                            user?.email ?? '',
-                            style: const TextStyle(
-                              fontSize: 13,
-                              color: EatsquadColors.textSecondary,
-                            ),
+                        ),
+                        const SizedBox(height: 4),
+                        const Text(
+                          'Manage your account and preferences',
+                          style: TextStyle(
+                            color: Color(0xFF9CA3AF),
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w500,
                           ),
-                          if (user?.phone != null && user!.phone!.isNotEmpty)
-                            Text(
-                              user.phone!,
-                              style: const TextStyle(
-                                fontSize: 12.5,
-                                color: EatsquadColors.textSecondary,
+                        ),
+                        const SizedBox(height: 18),
+                        // User Profile Card
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 16,
+                          ),
+                          decoration: BoxDecoration(
+                            gradient: const LinearGradient(
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                              colors: [
+                                Color(0xFF1A1D26),
+                                Color(0xFF13161E),
+                              ],
+                            ),
+                            borderRadius: BorderRadius.circular(18),
+                            border: Border.all(
+                              color: EatsquadColors.amber.withValues(alpha: 0.45),
+                              width: 1.1,
+                            ),
+                            boxShadow: const [
+                              BoxShadow(
+                                color: Color(0x66000000),
+                                blurRadius: 18,
+                                offset: Offset(0, 8),
                               ),
-                            ),
-                        ],
-                      ),
-                    ),
-                    IconButton(
-                      onPressed: _openEditProfile,
-                      icon: const Icon(Icons.edit_outlined, size: 20),
+                            ],
+                          ),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 52,
+                                height: 52,
+                                decoration: const BoxDecoration(
+                                  color: EatsquadColors.amber,
+                                  shape: BoxShape.circle,
+                                ),
+                                alignment: Alignment.center,
+                                child: Text(
+                                  initial,
+                                  style: const TextStyle(
+                                    color: Color(0xFF0A0B0E),
+                                    fontSize: 22,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                              ),
+                              Container(
+                                width: 1,
+                                height: 38,
+                                margin: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                ),
+                                color: const Color(0xFF282E3A),
+                              ),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      user?.name ?? 'Customer',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 17.5,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 3),
+                                    Text(
+                                      user?.email ?? '',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        color: Color(0xFF9CA3AF),
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                    ),
+                                    if (user?.phone != null &&
+                                        user!.phone!.isNotEmpty) ...[
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        user.phone!,
+                                        style: const TextStyle(
+                                          color: Color(0xFF7D8596),
+                                          fontSize: 12,
+                                        ),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Material(
+                                color: const Color(0xFF1D222D),
+                                borderRadius: BorderRadius.circular(12),
+                                child: InkWell(
+                                  onTap: _openEditProfile,
+                                  borderRadius: BorderRadius.circular(12),
+                                  child: Container(
+                                    width: 40,
+                                    height: 40,
+                                    decoration: BoxDecoration(
+                                      borderRadius: BorderRadius.circular(12),
+                                      border: Border.all(
+                                        color: const Color(0xFF2E3545),
+                                      ),
+                                    ),
+                                    child: const Icon(
+                                      Icons.edit_outlined,
+                                      color: Colors.white70,
+                                      size: 18,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
-              ),
-            ),
-            const SizedBox(height: 16),
 
-            // Support Card
-            Card(
-              child: Column(
-                children: [
-                  ListTile(
-                    leading: const Icon(Icons.chat_outlined, color: Color(0xFF16A34A)),
-                    title: const Text(
-                      'WhatsApp Customer Support',
-                      style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
-                    ),
-                    subtitle: Text(
-                      widget.settings.supportWhatsapp.isNotEmpty
+                const SizedBox(height: 24),
+                const _SectionHeading(title: 'Support'),
+                const SizedBox(height: 10),
+                _DarkCardGroup(
+                  children: [
+                    _ProfileTile(
+                      icon: Icons.chat_bubble_outline_rounded,
+                      iconColor: const Color(0xFF25D366),
+                      iconBg: const Color(0xFF122C20),
+                      title: 'WhatsApp Support',
+                      subtitle: widget.settings.supportWhatsapp.isNotEmpty
                           ? widget.settings.supportWhatsapp
                           : 'Chat with Eatsquad support',
-                      style: const TextStyle(fontSize: 12),
+                      onTap: _openWhatsApp,
                     ),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: _openWhatsApp,
-                  ),
-                  const Divider(height: 1),
-                  ListTile(
-                    leading: const Icon(Icons.phone_outlined, color: EatsquadColors.amberDark),
-                    title: const Text(
-                      'Call Customer Support',
-                      style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
-                    ),
-                    subtitle: Text(
-                      widget.settings.supportPhone.isNotEmpty
+                    const _CardDivider(),
+                    _ProfileTile(
+                      icon: Icons.call_rounded,
+                      iconColor: EatsquadColors.amber,
+                      iconBg: const Color(0xFF242112),
+                      title: 'Call Support',
+                      subtitle: widget.settings.supportPhone.isNotEmpty
                           ? widget.settings.supportPhone
                           : 'Speak with Eatsquad support',
-                      style: const TextStyle(fontSize: 12),
+                      onTap: _callSupport,
                     ),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: _callSupport,
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 16),
+                  ],
+                ),
 
-            // About & Legal
-            Card(
-              child: Column(
-                children: [
-                  if (widget.settings.aboutText.trim().isNotEmpty) ...[
-                    ListTile(
-                      leading: const Icon(Icons.info_outline),
-                      title: const Text(
-                        'About Eatsquad',
-                        style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
-                      ),
-                      subtitle: Padding(
-                        padding: const EdgeInsets.only(top: 4),
-                        child: Text(
-                          widget.settings.aboutText,
-                          style: const TextStyle(fontSize: 12.5, height: 1.4),
+                const SizedBox(height: 22),
+                const _SectionHeading(title: 'Information'),
+                const SizedBox(height: 10),
+                _DarkCardGroup(
+                  children: [
+                    _ProfileTile(
+                      icon: Icons.verified_user_outlined,
+                      iconColor: Colors.white,
+                      iconBg: Colors.transparent,
+                      title: 'Privacy Policy',
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => LegalScreen(doc: widget.privacyPolicy),
                         ),
                       ),
                     ),
-                    const Divider(height: 1),
+                    const _CardDivider(),
+                    _ProfileTile(
+                      icon: Icons.description_outlined,
+                      iconColor: Colors.white,
+                      iconBg: Colors.transparent,
+                      title: 'Terms & Conditions',
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => LegalScreen(doc: widget.terms),
+                        ),
+                      ),
+                    ),
                   ],
-                  ListTile(
-                    leading: const Icon(Icons.privacy_tip_outlined),
-                    title: const Text(
-                      'Privacy Policy',
-                      style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
-                    ),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => LegalScreen(doc: widget.privacyPolicy),
-                      ),
-                    ),
-                  ),
-                  const Divider(height: 1),
-                  ListTile(
-                    leading: const Icon(Icons.description_outlined),
-                    title: const Text(
-                      'Terms & Conditions',
-                      style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
-                    ),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => LegalScreen(doc: widget.terms),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 16),
+                ),
 
-            // Sign Out & Account Deletion
-            Card(
-              child: Column(
-                children: [
-                  ListTile(
-                    leading: const Icon(Icons.logout_rounded),
-                    title: const Text(
-                      'Sign Out',
-                      style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+                const SizedBox(height: 16),
+                _DarkCardGroup(
+                  children: [
+                    _ProfileTile(
+                      icon: Icons.logout_rounded,
+                      iconColor: Colors.white,
+                      iconBg: Colors.transparent,
+                      title: 'Sign Out',
+                      onTap: () async {
+                        widget.cartStore.clear();
+                        await widget.authStore.logout();
+                      },
                     ),
-                    onTap: () async {
-                      widget.cartStore.clear();
-                      await widget.authStore.logout();
-                    },
-                  ),
-                  const Divider(height: 1),
-                  ListTile(
-                    leading: const Icon(
-                      Icons.delete_forever_outlined,
-                      color: EatsquadColors.nonVeg,
-                    ),
-                    title: const Text(
-                      'Delete Account',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w600,
-                        fontSize: 14,
-                        color: EatsquadColors.nonVeg,
-                      ),
-                    ),
-                    onTap: _confirmDeleteAccount,
-                  ),
-                ],
-              ),
+                  ],
+                ),
+              ],
             ),
-          ],
+          ),
         );
       },
+    );
+  }
+}
+
+class _SectionHeading extends StatelessWidget {
+  final String title;
+  const _SectionHeading({required this.title});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Container(
+          width: 3.5,
+          height: 18,
+          decoration: BoxDecoration(
+            color: EatsquadColors.amber,
+            borderRadius: BorderRadius.circular(2),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Text(
+          title,
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 16,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _DarkCardGroup extends StatelessWidget {
+  final List<Widget> children;
+  const _DarkCardGroup({required this.children});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: const Color(0xFF151821),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFF222733)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(children: children),
+    );
+  }
+}
+
+class _CardDivider extends StatelessWidget {
+  const _CardDivider();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Divider(
+      height: 1,
+      thickness: 1,
+      color: Color(0xFF222733),
+    );
+  }
+}
+
+class _ProfileTile extends StatelessWidget {
+  final IconData icon;
+  final Color iconColor;
+  final Color iconBg;
+  final String title;
+  final String? subtitle;
+  final VoidCallback onTap;
+
+  const _ProfileTile({
+    required this.icon,
+    required this.iconColor,
+    required this.iconBg,
+    required this.title,
+    this.subtitle,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final hasBg = iconBg != Colors.transparent;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+          child: Row(
+            children: [
+              Container(
+                width: hasBg ? 38 : 28,
+                height: hasBg ? 38 : 28,
+                decoration: BoxDecoration(
+                  color: iconBg,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                alignment: Alignment.center,
+                child: Icon(icon, color: iconColor, size: hasBg ? 20 : 21),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    if (subtitle != null && subtitle!.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        subtitle!,
+                        style: const TextStyle(
+                          color: Color(0xFF9CA3AF),
+                          fontSize: 12.5,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const Icon(
+                Icons.chevron_right_rounded,
+                color: Color(0xFF9CA3AF),
+                size: 20,
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

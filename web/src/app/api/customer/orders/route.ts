@@ -14,7 +14,11 @@ export async function GET(req: NextRequest) {
       include: {
         branch: { select: { id: true, name: true, phone: true, imageUrl: true } },
         city: { select: { id: true, name: true } },
-        items: true,
+        items: {
+          include: {
+            menuItem: { select: { imageUrl: true } },
+          },
+        },
       },
       orderBy: { placedAt: 'desc' },
     });

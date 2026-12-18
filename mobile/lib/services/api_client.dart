@@ -1,6 +1,5 @@
 import 'dart:convert';
 import 'dart:io';
-import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -23,10 +22,6 @@ class ApiClient {
 
   static String _defaultBaseUrl() {
     if (_envBaseUrl.isNotEmpty) return _envBaseUrl;
-    if (!kIsWeb && Platform.isAndroid) {
-      // 10.0.2.2 maps Android Emulator directly to host machine localhost:3000
-      return 'http://10.0.2.2:3000';
-    }
     return 'http://localhost:3000';
   }
 
@@ -36,7 +31,9 @@ class ApiClient {
   Future<void> init(SharedPreferences prefs, {String? savedToken}) async {
     if (_envBaseUrl.isEmpty) {
       final savedUrl = prefs.getString(_baseUrlPrefKey);
-      if (savedUrl != null && savedUrl.trim().isNotEmpty) {
+      if (savedUrl != null &&
+          savedUrl.trim().isNotEmpty &&
+          !savedUrl.contains('10.0.2.2')) {
         _baseUrl = _normalizeUrl(savedUrl);
       }
     }

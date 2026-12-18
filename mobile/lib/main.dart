@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'screens/auth/login_screen.dart';
+import 'screens/location/location_permission_screen.dart';
 import 'screens/main_shell.dart';
 import 'screens/onboarding_screen.dart';
 import 'screens/splash_screen.dart';
@@ -81,6 +82,11 @@ class _EatsquadCustomerAppState extends State<EatsquadCustomerApp> {
           } else if (!widget.authStore.isAuthenticated) {
             screen = LoginScreen(
               key: const ValueKey('login'),
+              authStore: widget.authStore,
+            );
+          } else if (!widget.authStore.locationResolved) {
+            screen = LocationPermissionScreen(
+              key: const ValueKey('location'),
               authStore: widget.authStore,
             );
           } else {

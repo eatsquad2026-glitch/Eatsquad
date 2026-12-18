@@ -27,7 +27,7 @@ export async function GET(req: NextRequest) {
 
 const menuItemSchema = z.object({
   branchId: z.string().min(1),
-  categoryId: z.string().min(1),
+  categoryId: z.string().min(1).optional().nullable(),
   name: z.string().min(2).max(120),
   description: z.string().max(400).optional().nullable(),
   imageUrl: z.string().url().optional().nullable().or(z.literal('')),
@@ -45,7 +45,7 @@ export async function POST(req: NextRequest) {
     const item = await prisma.menuItem.create({
       data: {
         branchId: data.branchId,
-        categoryId: data.categoryId,
+        categoryId: data.categoryId || null,
         name: data.name.trim(),
         description: data.description?.trim() ?? null,
         imageUrl: data.imageUrl || null,

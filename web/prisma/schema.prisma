@@ -92,10 +92,17 @@ model Branch {
   name            String
   description     String?
   imageUrl        String?
-  address         String
-  phone           String
-  whatsappNumber  String?
-  isServiceActive Boolean  @default(true) // Main Admin toggle
+  address          String
+  phone            String
+  whatsappNumber   String?
+  mapsUrl          String?
+  latitude         Float?
+  longitude        Float?
+  deliveryRadiusKm Float    @default(5)
+  perKmCharge      Int      @default(15)
+  openingHours     Json?
+  closedDays       Json?
+  isServiceActive  Boolean  @default(true) // Main Admin toggle
   isOpen          Boolean  @default(true) // Branch Admin live open/closed toggle
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
@@ -128,8 +135,8 @@ model MenuItem {
   id          String   @id @default(cuid())
   branchId    String
   branch      Branch   @relation(fields: [branchId], references: [id], onDelete: Cascade)
-  categoryId  String
-  category    Category @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  categoryId  String?
+  category    Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
   name        String
   description String?
   imageUrl    String?

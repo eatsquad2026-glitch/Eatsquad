@@ -50,7 +50,9 @@ class NetworkThumb extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (url == null || url!.trim().isEmpty) {
+    if (url == null ||
+        url!.trim().isEmpty ||
+        url!.contains('default_image.png')) {
       return _fallback();
     }
     return ClipRRect(
@@ -100,48 +102,48 @@ class OrderStatusPill extends StatelessWidget {
 
     switch (status) {
       case 'PLACED':
-        bg = const Color(0xFFFEF3C7);
-        fg = const Color(0xFF92400E);
+        bg = const Color(0x24FACC15);
+        fg = const Color(0xFFFACC15);
         label = 'Order Placed';
         break;
       case 'CONFIRMED':
-        bg = const Color(0xFFDBEAFE);
-        fg = const Color(0xFF1E40AF);
+        bg = const Color(0x243B82F6);
+        fg = const Color(0xFF93C5FD);
         label = 'Confirmed';
         break;
       case 'PREPARING':
-        bg = const Color(0xFFE0E7FF);
-        fg = const Color(0xFF3730A3);
+        bg = const Color(0x248B5CF6);
+        fg = const Color(0xFFC4B5FD);
         label = 'Preparing';
         break;
       case 'READY_FOR_DELIVERY':
-        bg = const Color(0xFFF3E8FF);
-        fg = const Color(0xFF6B21A8);
+        bg = const Color(0x24A855F7);
+        fg = const Color(0xFFD8B4FE);
         label = 'Ready';
         break;
       case 'OUT_FOR_DELIVERY':
-        bg = const Color(0xFFCFFAFE);
-        fg = const Color(0xFF155E75);
+        bg = const Color(0x2406B6D4);
+        fg = const Color(0xFF67E8F9);
         label = 'Out for Delivery';
         break;
       case 'DELIVERED':
-        bg = const Color(0xFFD1FAE5);
-        fg = const Color(0xFF065F46);
+        bg = const Color(0x2422C55E);
+        fg = const Color(0xFF4ADE80);
         label = 'Delivered';
         break;
       case 'REJECTED':
-        bg = const Color(0xFFFFE4E6);
-        fg = const Color(0xFF9F1239);
+        bg = const Color(0x24EF4444);
+        fg = const Color(0xFFFCA5A5);
         label = 'Rejected';
         break;
       case 'CANCELLED':
-        bg = const Color(0xFFE2E8F0);
-        fg = const Color(0xFF334155);
+        bg = const Color(0x2494A3B8);
+        fg = const Color(0xFFCBD5E1);
         label = 'Cancelled';
         break;
       default:
-        bg = const Color(0xFFF1F5F9);
-        fg = const Color(0xFF475569);
+        bg = const Color(0x2494A3B8);
+        fg = const Color(0xFFCBD5E1);
         label = status;
     }
 
@@ -150,6 +152,7 @@ class OrderStatusPill extends StatelessWidget {
       decoration: BoxDecoration(
         color: bg,
         borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: fg.withValues(alpha: 0.35)),
       ),
       child: Text(
         label,

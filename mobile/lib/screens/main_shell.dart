@@ -65,10 +65,23 @@ class _MainShellState extends State<MainShell> {
       builder: (context, _) {
         final cartCount = widget.cartStore.totalQuantity;
 
-        return Scaffold(
-          appBar: _tabIndex == 0
-              ? null
-              : AppBar(title: Text(titles[_tabIndex])),
+        return PopScope(
+          canPop: _tabIndex == 0,
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop && _tabIndex != 0) {
+              setState(() => _tabIndex = 0);
+            }
+          },
+          child: Scaffold(
+            appBar: (_tabIndex == 0 || _tabIndex == 3)
+                ? null
+                : AppBar(
+                    leading: IconButton(
+                      icon: const Icon(Icons.arrow_back_rounded),
+                      onPressed: () => setState(() => _tabIndex = 0),
+                    ),
+                    title: Text(titles[_tabIndex]),
+                  ),
           body: IndexedStack(
             index: _tabIndex,
             children: [
@@ -156,6 +169,7 @@ class _MainShellState extends State<MainShell> {
               ),
             ),
           ),
+        ),
         );
       },
     );

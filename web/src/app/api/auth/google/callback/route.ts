@@ -14,7 +14,36 @@ function redirectToApp(params: Record<string, string>) {
   for (const [key, value] of Object.entries(params)) {
     url.searchParams.set(key, value);
   }
-  return NextResponse.redirect(url.toString());
+  const deepLink = url.toString();
+  const safeHref = deepLink.replace(/"/g, '&quot;');
+  const html = `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Returning to EatSquad...</title>
+  <style>
+    body { margin:0; min-height:100vh; display:flex; align-items:center; justify-content:center; background:#0A0B0E; color:#fff; font-family:system-ui,-apple-system,sans-serif; padding:24px; text-align:center; }
+    .card { max-width:340px; width:100%; background:#14171E; border:1px solid #232834; border-radius:20px; padding:28px 20px; }
+    h2 { margin:0 0 8px; font-size:20px; }
+    p { margin:0 0 20px; color:#9CA3AF; font-size:14px; }
+    a { display:inline-block; background:#FACC15; color:#0A0B0E; text-decoration:none; font-weight:700; padding:13px 24px; border-radius:999px; font-size:15px; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h2>Opening EatSquad...</h2>
+    <p>Tap below if the app does not open automatically.</p>
+    <a href="${safeHref}">Open EatSquad App</a>
+  </div>
+  <script>window.location.replace(${JSON.stringify(deepLink)});</script>
+</body>
+</html>`;
+
+  return new NextResponse(html, {
+    status: 200,
+    headers: { 'Content-Type': 'text/html; charset=utf-8' },
+  });
 }
 
 interface GoogleUserInfo {

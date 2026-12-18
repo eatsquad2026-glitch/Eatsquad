@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { ok, notFound, handleApiError } from '@/lib/api-response';
+import { isBranchCurrentlyOpen } from '@/lib/geo';
 
 export async function GET(
   req: NextRequest,
@@ -49,7 +50,19 @@ export async function GET(
       orderBy: [{ isAvailable: 'desc' }, { name: 'asc' }],
     });
 
-    return ok({ branch, categories, menuItems });
+    return ok({
+      branch: {
+        ...branch,
+        isOpen: isBranchCurrentlyOpen({
+          isOpen: branch.isOpen,
+          isServiceActive: branch.isServiceActive,
+          openingHours: branch.openingHours,
+          closedDays: branch.closedDays,
+        }),
+      },
+      categories,
+      menuItems,
+    });
   } catch (err) {
     return handleApiError(err);
   }
