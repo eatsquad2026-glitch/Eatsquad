@@ -11,14 +11,14 @@ class CheckoutScreen extends StatefulWidget {
   final ApiClient api;
   final AuthStore authStore;
   final CartStore cartStore;
-  final void Function(OrderModel placedOrder) onOrderPlaced;
+  final void Function(List<OrderModel> placedOrders) onOrdersPlaced;
 
   const CheckoutScreen({
     super.key,
     required this.api,
     required this.authStore,
     required this.cartStore,
-    required this.onOrderPlaced,
+    required this.onOrdersPlaced,
   });
 
   @override
@@ -333,28 +333,40 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       }
 
       final res = await widget.api.post('/api/customer/orders', {
-        'branchId': branch.id,
-        'cityId': branch.cityId,
         'deliveryAddress': deliveryAddressText,
         'contactPhone': phone,
         'deliveryInstructions': instructionsParts.isEmpty
             ? null
             : instructionsParts.join(' | '),
-        'items': widget.cartStore.items
+        'orders': widget.cartStore.groups
             .map(
-              (line) => {
-                'menuItemId': line.item.id,
-                'quantity': line.quantity,
+              (group) => {
+                'branchId': group.branch.id,
+                'cityId': group.branch.cityId,
+                'items': group.items
+                    .map(
+                      (line) => {
+                        'menuItemId': line.item.id,
+                        'quantity': line.quantity,
+                      },
+                    )
+                    .toList(),
               },
             )
             .toList(),
       });
 
-      final order = OrderModel.fromJson(res['order'] as Map<String, dynamic>);
+      final rawOrders = res['orders'] as List<dynamic>?;
+      final placedOrders = rawOrders != null && rawOrders.isNotEmpty
+          ? rawOrders
+              .map((o) => OrderModel.fromJson(o as Map<String, dynamic>))
+              .toList()
+          : [OrderModel.fromJson(res['order'] as Map<String, dynamic>)];
+
       widget.cartStore.clear();
       if (!mounted) return;
       Navigator.of(context).pop();
-      widget.onOrderPlaced(order);
+      widget.onOrdersPlaced(placedOrders);
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e.message);
     } catch (e) {

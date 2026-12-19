@@ -12,7 +12,7 @@ class CartScreen extends StatelessWidget {
   final AuthStore authStore;
   final CartStore cartStore;
   final PlatformSettingsModel settings;
-  final void Function(OrderModel placedOrder) onOrderPlaced;
+  final void Function(List<OrderModel> placedOrders) onOrdersPlaced;
 
   const CartScreen({
     super.key,
@@ -20,7 +20,7 @@ class CartScreen extends StatelessWidget {
     required this.authStore,
     required this.cartStore,
     required this.settings,
-    required this.onOrderPlaced,
+    required this.onOrdersPlaced,
   });
 
   @override
@@ -67,9 +67,13 @@ class CartScreen extends StatelessWidget {
           );
         }
 
-        final branch = cartStore.branch!;
+        final groups = cartStore.groups;
+        final isMultiBranch = groups.length > 1;
         final minOrder = settings.minimumOrderAmount;
-        final belowMin = minOrder > 0 && cartStore.subtotal < minOrder;
+        final belowMinGroup = minOrder > 0
+            ? groups.where((g) => g.subtotal < minOrder).toList()
+            : <BranchCartGroup>[];
+        final belowMin = belowMinGroup.isNotEmpty;
 
         return Container(
           color: const Color(0xFFF4F5F7),
@@ -79,134 +83,93 @@ class CartScreen extends StatelessWidget {
                 child: ListView(
                   padding: const EdgeInsets.fromLTRB(16, 14, 16, 20),
                   children: [
-                    // Ordering From Card
-                    Container(
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(18),
-                        border: Border.all(color: const Color(0xFFE5E7EB)),
-                        boxShadow: const [
-                          BoxShadow(
-                            color: Color(0x0A000000),
-                            blurRadius: 10,
-                            offset: Offset(0, 3),
-                          ),
-                        ],
-                      ),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 50,
-                            height: 50,
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFF9FAFB),
-                              borderRadius: BorderRadius.circular(13),
-                              border: Border.all(
-                                color: const Color(0xFFE5E7EB),
+                    if (isMultiBranch)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              'Ordering from ${groups.length} restaurants',
+                              style: const TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w800,
+                                color: Color(0xFF111827),
                               ),
                             ),
-                            padding: const EdgeInsets.all(4),
-                            clipBehavior: Clip.antiAlias,
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(9),
-                              child: (branch.imageUrl != null &&
-                                      branch.imageUrl!.trim().isNotEmpty)
-                                  ? Image.network(
-                                      branch.imageUrl!,
-                                      fit: BoxFit.contain,
-                                      errorBuilder: (_, _, _) => Image.asset(
-                                        'assets/home/hero_biryani.jpg',
-                                        fit: BoxFit.cover,
-                                      ),
-                                    )
-                                  : Image.asset(
-                                      'assets/home/hero_biryani.jpg',
-                                      fit: BoxFit.cover,
-                                    ),
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                const Text(
-                                  'ORDERING FROM',
-                                  style: TextStyle(
-                                    fontSize: 10.5,
-                                    fontWeight: FontWeight.w700,
-                                    color: Color(0xFF6B7280),
-                                    letterSpacing: 0.6,
-                                  ),
+                            TextButton(
+                              onPressed: cartStore.clear,
+                              style: TextButton.styleFrom(
+                                foregroundColor: const Color(0xFFDC2626),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 4,
                                 ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  branch.name,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    fontSize: 16.5,
-                                    fontWeight: FontWeight.w800,
-                                    color: Color(0xFF111827),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          TextButton(
-                            onPressed: cartStore.clear,
-                            style: TextButton.styleFrom(
-                              foregroundColor: const Color(0xFFDC2626),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 6,
+                              ),
+                              child: const Text(
+                                'Clear All',
+                                style: TextStyle(fontWeight: FontWeight.w700),
                               ),
                             ),
-                            child: const Text(
-                              'Clear',
-                              style: TextStyle(fontWeight: FontWeight.w700),
-                            ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 14),
 
-                    // Cart Line Items
-                    Container(
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(18),
-                        border: Border.all(color: const Color(0xFFE5E7EB)),
-                        boxShadow: const [
-                          BoxShadow(
-                            color: Color(0x0A000000),
-                            blurRadius: 10,
-                            offset: Offset(0, 3),
-                          ),
-                        ],
-                      ),
-                      child: Column(
-                        children: [
-                          for (int i = 0; i < cartStore.items.length; i++) ...[
-                            if (i > 0)
-                              const Divider(
-                                height: 1,
-                                color: Color(0xFFE5E7EB),
-                              ),
+                    // Per-Restaurant Grouped Cards
+                    for (final group in groups) ...[
+                      Container(
+                        margin: const EdgeInsets.only(bottom: 14),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(color: const Color(0xFFE5E7EB)),
+                          boxShadow: const [
+                            BoxShadow(
+                              color: Color(0x0A000000),
+                              blurRadius: 10,
+                              offset: Offset(0, 3),
+                            ),
+                          ],
+                        ),
+                        child: Column(
+                          children: [
+                            // Shop Header
                             Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 14,
-                                vertical: 14,
-                              ),
+                              padding: const EdgeInsets.all(14),
                               child: Row(
                                 children: [
-                                  NetworkThumb(
-                                    url: cartStore.items[i].item.imageUrl,
-                                    width: 56,
-                                    height: 56,
-                                    borderRadius: 12,
+                                  Container(
+                                    width: 48,
+                                    height: 48,
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFF9FAFB),
+                                      borderRadius: BorderRadius.circular(12),
+                                      border: Border.all(
+                                        color: const Color(0xFFE5E7EB),
+                                      ),
+                                    ),
+                                    padding: const EdgeInsets.all(4),
+                                    clipBehavior: Clip.antiAlias,
+                                    child: ClipRRect(
+                                      borderRadius: BorderRadius.circular(8),
+                                      child: (group.branch.imageUrl != null &&
+                                              group.branch.imageUrl!
+                                                  .trim()
+                                                  .isNotEmpty)
+                                          ? Image.network(
+                                              group.branch.imageUrl!,
+                                              fit: BoxFit.contain,
+                                              errorBuilder: (_, _, _) =>
+                                                  Image.asset(
+                                                'assets/home/hero_biryani.jpg',
+                                                fit: BoxFit.cover,
+                                              ),
+                                            )
+                                          : Image.asset(
+                                              'assets/home/hero_biryani.jpg',
+                                              fit: BoxFit.cover,
+                                            ),
+                                    ),
                                   ),
                                   const SizedBox(width: 12),
                                   Expanded(
@@ -214,106 +177,212 @@ class CartScreen extends StatelessWidget {
                                       crossAxisAlignment:
                                           CrossAxisAlignment.start,
                                       children: [
+                                        const Text(
+                                          'ORDERING FROM',
+                                          style: TextStyle(
+                                            fontSize: 10,
+                                            fontWeight: FontWeight.w700,
+                                            color: Color(0xFF6B7280),
+                                            letterSpacing: 0.6,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 2),
                                         Text(
-                                          cartStore.items[i].item.name,
-                                          maxLines: 2,
+                                          group.branch.name,
+                                          maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
                                           style: const TextStyle(
-                                            fontWeight: FontWeight.w700,
-                                            fontSize: 15,
+                                            fontSize: 16,
+                                            fontWeight: FontWeight.w800,
                                             color: Color(0xFF111827),
-                                          ),
-                                        ),
-                                        const SizedBox(height: 4),
-                                        Text(
-                                          '₹${cartStore.items[i].item.price} each',
-                                          style: const TextStyle(
-                                            fontSize: 12.5,
-                                            color: Color(0xFF6B7280),
                                           ),
                                         ),
                                       ],
                                     ),
                                   ),
-                                  const SizedBox(width: 10),
-                                  Container(
-                                    height: 36,
-                                    decoration: BoxDecoration(
-                                      color: const Color(0xFFF3F4F6),
-                                      borderRadius: BorderRadius.circular(10),
-                                      border: Border.all(
-                                        color: const Color(0xFFE5E7EB),
+                                  TextButton(
+                                    onPressed: () =>
+                                        cartStore.clearBranch(group.branch.id),
+                                    style: TextButton.styleFrom(
+                                      foregroundColor: const Color(0xFFDC2626),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 10,
+                                        vertical: 6,
                                       ),
                                     ),
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        InkWell(
-                                          onTap: () => cartStore.decrement(
-                                            cartStore.items[i].item.id,
-                                          ),
-                                          child: const Padding(
-                                            padding: EdgeInsets.symmetric(
-                                              horizontal: 10,
-                                              vertical: 7,
-                                            ),
-                                            child: Icon(
-                                              Icons.remove,
-                                              size: 16,
-                                              color: Color(0xFF111827),
-                                            ),
-                                          ),
-                                        ),
-                                        Text(
-                                          '${cartStore.items[i].quantity}',
-                                          style: const TextStyle(
-                                            fontWeight: FontWeight.w800,
-                                            fontSize: 14,
-                                            color: Color(0xFF111827),
-                                          ),
-                                        ),
-                                        InkWell(
-                                          onTap: () => cartStore.increment(
-                                            cartStore.items[i].item.id,
-                                          ),
-                                          child: const Padding(
-                                            padding: EdgeInsets.symmetric(
-                                              horizontal: 10,
-                                              vertical: 7,
-                                            ),
-                                            child: Icon(
-                                              Icons.add,
-                                              size: 16,
-                                              color: Color(0xFF111827),
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  const SizedBox(width: 12),
-                                  SizedBox(
-                                    width: 62,
-                                    child: Text(
-                                      '₹${cartStore.items[i].lineTotal}',
-                                      textAlign: TextAlign.right,
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.w800,
-                                        fontSize: 15,
-                                        color: Color(0xFF111827),
+                                    child: const Text(
+                                      'Clear',
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.w700,
                                       ),
                                     ),
                                   ),
                                 ],
                               ),
                             ),
-                          ],
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 14),
+                            const Divider(height: 1, color: Color(0xFFE5E7EB)),
 
-                    // Bill Summary
+                            // Shop Line Items
+                            for (int i = 0; i < group.items.length; i++) ...[
+                              if (i > 0)
+                                const Divider(
+                                  height: 1,
+                                  color: Color(0xFFE5E7EB),
+                                ),
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 14,
+                                ),
+                                child: Row(
+                                  children: [
+                                    NetworkThumb(
+                                      url: group.items[i].item.imageUrl,
+                                      width: 54,
+                                      height: 54,
+                                      borderRadius: 12,
+                                    ),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            group.items[i].item.name,
+                                            maxLines: 2,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                              fontWeight: FontWeight.w700,
+                                              fontSize: 14.5,
+                                              color: Color(0xFF111827),
+                                            ),
+                                          ),
+                                          const SizedBox(height: 4),
+                                          Text(
+                                            '₹${group.items[i].item.price} each',
+                                            style: const TextStyle(
+                                              fontSize: 12.5,
+                                              color: Color(0xFF6B7280),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Container(
+                                      height: 36,
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFF3F4F6),
+                                        borderRadius: BorderRadius.circular(10),
+                                        border: Border.all(
+                                          color: const Color(0xFFE5E7EB),
+                                        ),
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          InkWell(
+                                            onTap: () => cartStore.decrement(
+                                              group.items[i].item.id,
+                                            ),
+                                            child: const Padding(
+                                              padding: EdgeInsets.symmetric(
+                                                horizontal: 9,
+                                                vertical: 7,
+                                              ),
+                                              child: Icon(
+                                                Icons.remove,
+                                                size: 16,
+                                                color: Color(0xFF111827),
+                                              ),
+                                            ),
+                                          ),
+                                          Text(
+                                            '${group.items[i].quantity}',
+                                            style: const TextStyle(
+                                              fontWeight: FontWeight.w800,
+                                              fontSize: 14,
+                                              color: Color(0xFF111827),
+                                            ),
+                                          ),
+                                          InkWell(
+                                            onTap: () => cartStore.increment(
+                                              group.items[i].item.id,
+                                            ),
+                                            child: const Padding(
+                                              padding: EdgeInsets.symmetric(
+                                                horizontal: 9,
+                                                vertical: 7,
+                                              ),
+                                              child: Icon(
+                                                Icons.add,
+                                                size: 16,
+                                                color: Color(0xFF111827),
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    const SizedBox(width: 10),
+                                    SizedBox(
+                                      width: 58,
+                                      child: Text(
+                                        '₹${group.items[i].lineTotal}',
+                                        textAlign: TextAlign.right,
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.w800,
+                                          fontSize: 15,
+                                          color: Color(0xFF111827),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+
+                            if (isMultiBranch) ...[
+                              const Divider(
+                                height: 1,
+                                color: Color(0xFFE5E7EB),
+                              ),
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 11,
+                                ),
+                                child: Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Text(
+                                      'Subtotal ₹${group.subtotal} + Delivery ₹${group.deliveryCharge}',
+                                      style: const TextStyle(
+                                        fontSize: 12.5,
+                                        color: Color(0xFF6B7280),
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                    Text(
+                                      '₹${group.totalAmount}',
+                                      style: const TextStyle(
+                                        fontSize: 13.5,
+                                        fontWeight: FontWeight.w800,
+                                        color: Color(0xFF111827),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ],
+
+                    // Combined Bill Summary
                     Container(
                       padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
@@ -343,7 +412,9 @@ class CartScreen extends StatelessWidget {
                           _billRow('Item Subtotal', '₹${cartStore.subtotal}'),
                           const SizedBox(height: 10),
                           _billRow(
-                            'Delivery Fee',
+                            isMultiBranch
+                                ? 'Delivery Fees (${groups.length} hotels)'
+                                : 'Delivery Fee',
                             '₹${cartStore.cityDeliveryCharge}',
                           ),
                           const Padding(
@@ -375,7 +446,7 @@ class CartScreen extends StatelessWidget {
                           ),
                         ),
                         child: Text(
-                          'Minimum order amount is ₹$minOrder. Add ₹${minOrder - cartStore.subtotal} more to checkout.',
+                          'Minimum order amount is ₹$minOrder per hotel (${belowMinGroup.first.branch.name} needs ₹${minOrder - belowMinGroup.first.subtotal} more).',
                           style: const TextStyle(
                             color: Color(0xFF92400E),
                             fontSize: 12.5,
@@ -414,7 +485,7 @@ class CartScreen extends StatelessWidget {
                                     api: api,
                                     authStore: authStore,
                                     cartStore: cartStore,
-                                    onOrderPlaced: onOrderPlaced,
+                                    onOrdersPlaced: onOrdersPlaced,
                                   ),
                                 ),
                               );

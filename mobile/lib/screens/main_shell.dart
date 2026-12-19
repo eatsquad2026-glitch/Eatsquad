@@ -42,18 +42,28 @@ class _MainShellState extends State<MainShell> {
     sections: [],
   );
 
-  void _handleOrderPlaced(OrderModel order) {
+  void _handleOrdersPlaced(List<OrderModel> orders) {
     setState(() => _tabIndex = 2);
     _ordersKey.currentState?.loadOrders();
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => OrderDetailScreen(
-          api: widget.api,
-          initialOrder: order,
-          settings: _settings,
+    if (orders.length == 1) {
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => OrderDetailScreen(
+            api: widget.api,
+            initialOrder: orders.first,
+            settings: _settings,
+          ),
         ),
-      ),
-    );
+      );
+    } else if (orders.length > 1) {
+      final codes = orders.map((o) => o.orderCode).join(', ');
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Placed ${orders.length} orders: $codes'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
   }
 
   @override
@@ -124,7 +134,7 @@ class _MainShellState extends State<MainShell> {
                 authStore: widget.authStore,
                 cartStore: widget.cartStore,
                 settings: _settings,
-                onOrderPlaced: _handleOrderPlaced,
+                onOrdersPlaced: _handleOrdersPlaced,
               ),
               OrdersScreen(
                 key: _ordersKey,

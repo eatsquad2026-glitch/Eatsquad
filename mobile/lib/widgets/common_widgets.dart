@@ -72,17 +72,13 @@ class NetworkThumb extends StatelessWidget {
       width: width,
       height: height,
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF1E222B), Color(0xFF14171E)],
-        ),
+        color: const Color(0xFFF3F4F6),
         borderRadius: BorderRadius.circular(borderRadius),
-        border: Border.all(color: const Color(0xFF282E3A)),
+        border: Border.all(color: const Color(0xFFE5E7EB)),
       ),
       child: Icon(
         fallbackIcon,
-        color: const Color(0x99FACC15),
+        color: const Color(0xFF9CA3AF),
         size: width * 0.34,
       ),
     );
@@ -102,48 +98,48 @@ class OrderStatusPill extends StatelessWidget {
 
     switch (status) {
       case 'PLACED':
-        bg = const Color(0x24FACC15);
-        fg = const Color(0xFFFACC15);
+        bg = const Color(0xFFFEF3C7);
+        fg = const Color(0xFFB45309);
         label = 'Order Placed';
         break;
       case 'CONFIRMED':
-        bg = const Color(0x243B82F6);
-        fg = const Color(0xFF93C5FD);
+        bg = const Color(0xFFDBEAFE);
+        fg = const Color(0xFF1D4ED8);
         label = 'Confirmed';
         break;
       case 'PREPARING':
-        bg = const Color(0x248B5CF6);
-        fg = const Color(0xFFC4B5FD);
+        bg = const Color(0xFFEDE9FE);
+        fg = const Color(0xFF6D28D9);
         label = 'Preparing';
         break;
       case 'READY_FOR_DELIVERY':
-        bg = const Color(0x24A855F7);
-        fg = const Color(0xFFD8B4FE);
+        bg = const Color(0xFFF3E8FF);
+        fg = const Color(0xFF7E22CE);
         label = 'Ready';
         break;
       case 'OUT_FOR_DELIVERY':
-        bg = const Color(0x2406B6D4);
-        fg = const Color(0xFF67E8F9);
+        bg = const Color(0xFFCFFAFE);
+        fg = const Color(0xFF0E7490);
         label = 'Out for Delivery';
         break;
       case 'DELIVERED':
-        bg = const Color(0x2422C55E);
-        fg = const Color(0xFF4ADE80);
+        bg = const Color(0xFFDCFCE7);
+        fg = const Color(0xFF15803D);
         label = 'Delivered';
         break;
       case 'REJECTED':
-        bg = const Color(0x24EF4444);
-        fg = const Color(0xFFFCA5A5);
+        bg = const Color(0xFFFEE2E2);
+        fg = const Color(0xFFB91C1C);
         label = 'Rejected';
         break;
       case 'CANCELLED':
-        bg = const Color(0x2494A3B8);
-        fg = const Color(0xFFCBD5E1);
+        bg = const Color(0xFFF1F5F9);
+        fg = const Color(0xFF475569);
         label = 'Cancelled';
         break;
       default:
-        bg = const Color(0x2494A3B8);
-        fg = const Color(0xFFCBD5E1);
+        bg = const Color(0xFFF1F5F9);
+        fg = const Color(0xFF475569);
         label = status;
     }
 

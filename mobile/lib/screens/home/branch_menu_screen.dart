@@ -98,14 +98,22 @@ class _BranchMenuScreenState extends State<BranchMenuScreen> {
       final replace = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: const Text('Replace cart items?'),
+          backgroundColor: Colors.white,
+          title: const Text(
+            'Replace cart items?',
+            style: TextStyle(color: Color(0xFF111827), fontWeight: FontWeight.w800),
+          ),
           content: Text(
             'Your cart currently has items from ${widget.cartStore.branch?.name}. Do you want to clear it and add items from ${activeBranch.name}?',
+            style: const TextStyle(color: Color(0xFF4B5563)),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Keep Current'),
+              child: const Text(
+                'Keep Current',
+                style: TextStyle(color: Color(0xFF6B7280)),
+              ),
             ),
             ElevatedButton(
               onPressed: () => Navigator.pop(ctx, true),
@@ -143,16 +151,37 @@ class _BranchMenuScreenState extends State<BranchMenuScreen> {
         final hasCartItems = !widget.cartStore.isEmpty;
 
         return Scaffold(
-          appBar: AppBar(title: Text(branch.name)),
+          backgroundColor: const Color(0xFFF4F5F7),
+          appBar: AppBar(
+            backgroundColor: Colors.white,
+            foregroundColor: const Color(0xFF111827),
+            surfaceTintColor: Colors.transparent,
+            elevation: 0,
+            bottom: const PreferredSize(
+              preferredSize: Size.fromHeight(1),
+              child: Divider(
+                height: 1,
+                thickness: 1,
+                color: Color(0xFFE5E7EB),
+              ),
+            ),
+            title: Text(
+              branch.name,
+              style: const TextStyle(
+                color: Color(0xFF111827),
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
           bottomNavigationBar: hasCartItems
               ? SafeArea(
                   top: false,
                   child: Container(
                     padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
                     decoration: const BoxDecoration(
-                      color: Color(0xFF0E1015),
+                      color: Colors.white,
                       border: Border(
-                        top: BorderSide(color: Color(0xFF1E222B), width: 1),
+                        top: BorderSide(color: Color(0xFFE5E7EB), width: 1),
                       ),
                     ),
                     child: Material(
@@ -200,17 +229,24 @@ class _BranchMenuScreenState extends State<BranchMenuScreen> {
               : null,
           body: _loading
               ? const Center(
-                  child: CircularProgressIndicator(color: EatsquadColors.amberDark),
+                  child: CircularProgressIndicator(
+                    color: EatsquadColors.amberDark,
+                  ),
                 )
               : _error != null
-              ? Center(child: Text(_error!))
+              ? Center(
+                  child: Text(
+                    _error!,
+                    style: const TextStyle(color: Color(0xFF6B7280)),
+                  ),
+                )
               : Column(
                   children: [
                     if (_applyCategoryFilter &&
                         widget.initialCategoryLabel != null)
                       Container(
                         width: double.infinity,
-                        padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
+                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
                         child: Row(
                           children: [
                             Container(
@@ -219,14 +255,10 @@ class _BranchMenuScreenState extends State<BranchMenuScreen> {
                                 vertical: 6,
                               ),
                               decoration: BoxDecoration(
-                                color: EatsquadColors.amber.withValues(
-                                  alpha: 0.14,
-                                ),
+                                color: const Color(0xFFFEF3C7),
                                 borderRadius: BorderRadius.circular(20),
                                 border: Border.all(
-                                  color: EatsquadColors.amber.withValues(
-                                    alpha: 0.45,
-                                  ),
+                                  color: const Color(0xFFF59E0B),
                                 ),
                               ),
                               child: Row(
@@ -235,7 +267,7 @@ class _BranchMenuScreenState extends State<BranchMenuScreen> {
                                   Text(
                                     'Filtered: ${widget.initialCategoryLabel}',
                                     style: const TextStyle(
-                                      color: EatsquadColors.amber,
+                                      color: Color(0xFF92400E),
                                       fontSize: 12.5,
                                       fontWeight: FontWeight.w700,
                                     ),
@@ -248,7 +280,7 @@ class _BranchMenuScreenState extends State<BranchMenuScreen> {
                                     child: const Icon(
                                       Icons.close_rounded,
                                       size: 16,
-                                      color: EatsquadColors.amber,
+                                      color: Color(0xFF92400E),
                                     ),
                                   ),
                                 ],
@@ -261,7 +293,7 @@ class _BranchMenuScreenState extends State<BranchMenuScreen> {
                               child: const Text(
                                 'Show All',
                                 style: TextStyle(
-                                  color: EatsquadColors.amber,
+                                  color: Color(0xFFB45309),
                                   fontWeight: FontWeight.w700,
                                 ),
                               ),
@@ -269,15 +301,12 @@ class _BranchMenuScreenState extends State<BranchMenuScreen> {
                           ],
                         ),
                       ),
-                    // Food Items List
                     Expanded(
                       child: filtered.isEmpty
                           ? const Center(
                               child: Text(
                                 'No menu items available.',
-                                style: TextStyle(
-                                  color: EatsquadColors.textSecondary,
-                                ),
+                                style: TextStyle(color: Color(0xFF6B7280)),
                               ),
                             )
                           : ListView.builder(
@@ -290,8 +319,22 @@ class _BranchMenuScreenState extends State<BranchMenuScreen> {
                                     branch.isOpen && item.isAvailable;
 
                                 return Padding(
-                                  padding: const EdgeInsets.only(bottom: 16),
-                                  child: Card(
+                                  padding: const EdgeInsets.only(bottom: 14),
+                                  child: Container(
+                                    decoration: BoxDecoration(
+                                      color: Colors.white,
+                                      borderRadius: BorderRadius.circular(18),
+                                      border: Border.all(
+                                        color: const Color(0xFFE5E7EB),
+                                      ),
+                                      boxShadow: const [
+                                        BoxShadow(
+                                          color: Color(0x0A000000),
+                                          blurRadius: 10,
+                                          offset: Offset(0, 3),
+                                        ),
+                                      ],
+                                    ),
                                     child: Padding(
                                       padding: const EdgeInsets.all(16),
                                       child: IntrinsicHeight(
@@ -321,8 +364,8 @@ class _BranchMenuScreenState extends State<BranchMenuScreen> {
                                                           fontSize: 16.5,
                                                           fontWeight:
                                                               FontWeight.w800,
-                                                          color: EatsquadColors
-                                                              .textPrimary,
+                                                          color:
+                                                              Color(0xFF111827),
                                                           height: 1.25,
                                                         ),
                                                       ),
@@ -333,8 +376,8 @@ class _BranchMenuScreenState extends State<BranchMenuScreen> {
                                                           fontSize: 15.5,
                                                           fontWeight:
                                                               FontWeight.w800,
-                                                          color: EatsquadColors
-                                                              .amber,
+                                                          color:
+                                                              Color(0xFFB45309),
                                                         ),
                                                       ),
                                                       if (item.description !=
@@ -353,196 +396,209 @@ class _BranchMenuScreenState extends State<BranchMenuScreen> {
                                                           style:
                                                               const TextStyle(
                                                             fontSize: 12.5,
-                                                            color: EatsquadColors
-                                                                .textSecondary,
+                                                            color: Color(
+                                                              0xFF6B7280,
+                                                            ),
                                                           ),
                                                         ),
                                                       ],
                                                     ],
                                                   ),
                                                   const SizedBox(height: 12),
-                                                if (!canOrder)
-                                                  Container(
-                                                    padding:
-                                                        const EdgeInsets.symmetric(
-                                                          horizontal: 12,
-                                                          vertical: 7,
-                                                        ),
-                                                    decoration: BoxDecoration(
-                                                      color: EatsquadColors
-                                                          .darkElevated,
-                                                      borderRadius:
-                                                          BorderRadius.circular(
-                                                            10,
+                                                  if (!canOrder)
+                                                    Container(
+                                                      padding:
+                                                          const EdgeInsets.symmetric(
+                                                            horizontal: 12,
+                                                            vertical: 7,
                                                           ),
-                                                      border: Border.all(
-                                                        color: EatsquadColors
-                                                            .border,
-                                                      ),
-                                                    ),
-                                                    child: Text(
-                                                      item.isAvailable
-                                                          ? 'Closed'
-                                                          : 'Sold Out',
-                                                      style: const TextStyle(
-                                                        fontSize: 12,
-                                                        fontWeight:
-                                                            FontWeight.w700,
-                                                        color: EatsquadColors
-                                                            .textSecondary,
-                                                      ),
-                                                    ),
-                                                  )
-                                                else if (qty == 0)
-                                                  SizedBox(
-                                                    width: double.infinity,
-                                                    height: 46,
-                                                    child: OutlinedButton.icon(
-                                                      onPressed: () =>
-                                                          _handleAddItem(item),
-                                                      style: OutlinedButton
-                                                          .styleFrom(
-                                                        backgroundColor:
-                                                            const Color(
-                                                              0xFF222733,
+                                                      decoration: BoxDecoration(
+                                                        color: const Color(
+                                                          0xFFF3F4F6,
+                                                        ),
+                                                        borderRadius:
+                                                            BorderRadius.circular(
+                                                              10,
                                                             ),
-                                                        foregroundColor:
-                                                            Colors.white,
-                                                        side: const BorderSide(
-                                                          color: Color(
-                                                            0xFF384052,
+                                                        border: Border.all(
+                                                          color: const Color(
+                                                            0xFFE5E7EB,
                                                           ),
                                                         ),
-                                                        padding:
-                                                            const EdgeInsets.symmetric(
-                                                              horizontal: 18,
-                                                            ),
-                                                        shape:
-                                                            RoundedRectangleBorder(
-                                                          borderRadius:
-                                                              BorderRadius.circular(
-                                                                12,
-                                                              ),
-                                                        ),
                                                       ),
-                                                      icon: const Icon(
-                                                        Icons
-                                                            .add_shopping_cart_rounded,
-                                                        size: 18,
-                                                        color: EatsquadColors
-                                                            .amber,
-                                                      ),
-                                                      label: const Text(
-                                                        'Add to Cart',
-                                                        style: TextStyle(
+                                                      child: Text(
+                                                        item.isAvailable
+                                                            ? 'Closed'
+                                                            : 'Sold Out',
+                                                        style: const TextStyle(
+                                                          fontSize: 12,
                                                           fontWeight:
                                                               FontWeight.w700,
-                                                          fontSize: 14.5,
+                                                          color:
+                                                              Color(0xFF6B7280),
                                                         ),
                                                       ),
-                                                    ),
-                                                  )
-                                                else
-                                                  Container(
-                                                    width: double.infinity,
-                                                    height: 46,
-                                                    decoration: BoxDecoration(
-                                                      color: const Color(
-                                                        0xFF222733,
-                                                      ),
-                                                      borderRadius:
-                                                          BorderRadius.circular(
-                                                            12,
-                                                          ),
-                                                      border: Border.all(
-                                                        color: EatsquadColors
-                                                            .amber
-                                                            .withValues(
-                                                              alpha: 0.65,
+                                                    )
+                                                  else if (qty == 0)
+                                                    SizedBox(
+                                                      width: double.infinity,
+                                                      height: 44,
+                                                      child: OutlinedButton.icon(
+                                                        onPressed: () =>
+                                                            _handleAddItem(
+                                                              item,
                                                             ),
-                                                      ),
-                                                    ),
-                                                    child: Row(
-                                                      mainAxisAlignment:
-                                                          MainAxisAlignment
-                                                              .spaceEvenly,
-                                                      children: [
-                                                        InkWell(
-                                                          onTap: () => widget
-                                                              .cartStore
-                                                              .decrement(
-                                                                item.id,
+                                                        style: OutlinedButton
+                                                            .styleFrom(
+                                                          backgroundColor:
+                                                              const Color(
+                                                                0xFFF9FAFB,
                                                               ),
-                                                          child: const Padding(
-                                                            padding:
-                                                                EdgeInsets.symmetric(
-                                                                  horizontal:
-                                                                      15,
-                                                                  vertical: 10,
-                                                                ),
-                                                            child: Icon(
-                                                              Icons.remove,
-                                                              size: 18,
-                                                              color:
-                                                                  EatsquadColors
-                                                                      .amber,
+                                                          foregroundColor:
+                                                              const Color(
+                                                                0xFF111827,
+                                                              ),
+                                                          side:
+                                                              const BorderSide(
+                                                            color: Color(
+                                                              0xFFE5E7EB,
                                                             ),
                                                           ),
+                                                          padding:
+                                                              const EdgeInsets.symmetric(
+                                                                horizontal: 18,
+                                                              ),
+                                                          shape:
+                                                              RoundedRectangleBorder(
+                                                            borderRadius:
+                                                                BorderRadius.circular(
+                                                                  12,
+                                                                ),
+                                                          ),
                                                         ),
-                                                        Text(
-                                                          '$qty',
-                                                          style:
-                                                              const TextStyle(
+                                                        icon: const Icon(
+                                                          Icons
+                                                              .add_shopping_cart_rounded,
+                                                          size: 18,
+                                                          color:
+                                                              Color(0xFFB45309),
+                                                        ),
+                                                        label: const Text(
+                                                          'Add to Cart',
+                                                          style: TextStyle(
                                                             fontWeight:
-                                                                FontWeight.w800,
-                                                            fontSize: 15,
-                                                            color: Colors.white,
+                                                                FontWeight.w700,
+                                                            fontSize: 14.5,
                                                           ),
                                                         ),
-                                                        InkWell(
-                                                          onTap: () => widget
-                                                              .cartStore
-                                                              .increment(
-                                                                item.id,
-                                                              ),
-                                                          child: const Padding(
-                                                            padding:
-                                                                EdgeInsets.symmetric(
-                                                                  horizontal:
-                                                                      15,
-                                                                  vertical: 10,
+                                                      ),
+                                                    )
+                                                  else
+                                                    Container(
+                                                      width: double.infinity,
+                                                      height: 44,
+                                                      decoration: BoxDecoration(
+                                                        color: const Color(
+                                                          0xFFFEF3C7,
+                                                        ),
+                                                        borderRadius:
+                                                            BorderRadius.circular(
+                                                              12,
+                                                            ),
+                                                        border: Border.all(
+                                                          color: const Color(
+                                                            0xFFF59E0B,
+                                                          ),
+                                                        ),
+                                                      ),
+                                                      child: Row(
+                                                        mainAxisAlignment:
+                                                            MainAxisAlignment
+                                                                .spaceEvenly,
+                                                        children: [
+                                                          InkWell(
+                                                            onTap: () => widget
+                                                                .cartStore
+                                                                .decrement(
+                                                                  item.id,
                                                                 ),
-                                                            child: Icon(
-                                                              Icons.add,
-                                                              size: 18,
-                                                              color:
-                                                                  EatsquadColors
-                                                                      .amber,
+                                                            child:
+                                                                const Padding(
+                                                              padding:
+                                                                  EdgeInsets.symmetric(
+                                                                    horizontal:
+                                                                        15,
+                                                                    vertical:
+                                                                        10,
+                                                                  ),
+                                                              child: Icon(
+                                                                Icons.remove,
+                                                                size: 18,
+                                                                color: Color(
+                                                                  0xFF111827,
+                                                                ),
+                                                              ),
                                                             ),
                                                           ),
-                                                        ),
-                                                      ],
+                                                          Text(
+                                                            '$qty',
+                                                            style:
+                                                                const TextStyle(
+                                                              fontWeight:
+                                                                  FontWeight
+                                                                      .w800,
+                                                              fontSize: 15,
+                                                              color: Color(
+                                                                0xFF111827,
+                                                              ),
+                                                            ),
+                                                          ),
+                                                          InkWell(
+                                                            onTap: () => widget
+                                                                .cartStore
+                                                                .increment(
+                                                                  item.id,
+                                                                ),
+                                                            child:
+                                                                const Padding(
+                                                              padding:
+                                                                  EdgeInsets.symmetric(
+                                                                    horizontal:
+                                                                        15,
+                                                                    vertical:
+                                                                        10,
+                                                                  ),
+                                                              child: Icon(
+                                                                Icons.add,
+                                                                size: 18,
+                                                                color: Color(
+                                                                  0xFF111827,
+                                                                ),
+                                                              ),
+                                                            ),
+                                                          ),
+                                                        ],
+                                                      ),
                                                     ),
-                                                  ),
-                                              ],
+                                                ],
+                                              ),
                                             ),
-                                          ),
-                                          const SizedBox(width: 16),
-                                          Align(
-                                            alignment: Alignment.centerRight,
-                                            child: NetworkThumb(
-                                              url: item.imageUrl,
-                                              width: 132,
-                                              height: 132,
-                                              borderRadius: 16,
+                                            const SizedBox(width: 16),
+                                            Align(
+                                              alignment: Alignment.centerRight,
+                                              child: NetworkThumb(
+                                                url: item.imageUrl,
+                                                width: 124,
+                                                height: 124,
+                                                borderRadius: 14,
+                                              ),
                                             ),
-                                          ),
-                                        ],
+                                          ],
+                                        ),
                                       ),
                                     ),
                                   ),
-                                ),
-                              );
+                                );
                               },
                             ),
                     ),
