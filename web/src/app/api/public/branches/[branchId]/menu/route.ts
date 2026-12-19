@@ -11,44 +11,51 @@ export async function GET(
     const { branchId } = await context.params;
     const { searchParams } = new URL(req.url);
     const search = searchParams.get('search')?.trim();
-    const vegFilter = searchParams.get('veg'); // 'true' | 'false' | null
+    const vegFilter = searchParams.get('veg');
     const categoryId = searchParams.get('categoryId');
 
-    const branch = await prisma.branch.findFirst({
-      where: { id: branchId, isServiceActive: true },
-      include: { city: true },
-    });
+    const [branch, menuItems] = await Promise.all([
+      prisma.branch.findFirst({
+        where: { id: branchId, isServiceActive: true },
+        include: { city: true },
+      }),
+      prisma.menuItem.findMany({
+        where: {
+          branchId,
+          isActive: true,
+          ...(categoryId ? { categoryId } : {}),
+          ...(vegFilter === 'true'
+            ? { isVeg: true }
+            : vegFilter === 'false'
+              ? { isVeg: false }
+              : {}),
+          ...(search
+            ? {
+                OR: [
+                  { name: { contains: search, mode: 'insensitive' } },
+                  { description: { contains: search, mode: 'insensitive' } },
+                ],
+              }
+            : {}),
+        },
+        select: {
+          id: true,
+          branchId: true,
+          categoryId: true,
+          name: true,
+          description: true,
+          imageUrl: true,
+          price: true,
+          isVeg: true,
+          isAvailable: true,
+        },
+        orderBy: [{ isAvailable: 'desc' }, { name: 'asc' }],
+      }),
+    ]);
 
     if (!branch) {
       return notFound('Restaurant branch not found');
     }
-
-    const categories = await prisma.category.findMany({
-      where: {
-        isActive: true,
-        OR: [{ branchId }, { branchId: null }],
-      },
-      orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
-    });
-
-    const menuItems = await prisma.menuItem.findMany({
-      where: {
-        branchId,
-        isActive: true,
-        ...(categoryId ? { categoryId } : {}),
-        ...(vegFilter === 'true' ? { isVeg: true } : vegFilter === 'false' ? { isVeg: false } : {}),
-        ...(search
-          ? {
-              OR: [
-                { name: { contains: search, mode: 'insensitive' } },
-                { description: { contains: search, mode: 'insensitive' } },
-              ],
-            }
-          : {}),
-      },
-      include: { category: { select: { id: true, name: true } } },
-      orderBy: [{ isAvailable: 'desc' }, { name: 'asc' }],
-    });
 
     return ok({
       branch: {
@@ -60,7 +67,7 @@ export async function GET(
           closedDays: branch.closedDays,
         }),
       },
-      categories,
+      categories: [],
       menuItems,
     });
   } catch (err) {

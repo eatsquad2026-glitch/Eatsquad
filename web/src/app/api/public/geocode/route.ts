@@ -30,6 +30,7 @@ export async function GET(req: NextRequest) {
             'User-Agent': 'EatSquadApp/1.0 (https://eatsquad.org)',
             'Accept-Language': 'en',
           },
+          signal: AbortSignal.timeout(2500),
         }
       );
       if (res.ok) {

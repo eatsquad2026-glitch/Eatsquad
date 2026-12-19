@@ -108,11 +108,18 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   List<BranchModel> get _visibleBranches {
+    Iterable<BranchModel> list = _branches;
+    if (_selectedCategoryId != null &&
+        _branches.any((b) => b.matchedCategories.isNotEmpty)) {
+      list = list.where(
+        (b) => b.matchedCategories.contains(_selectedCategoryId),
+      );
+    }
     if (_filter == _RestaurantFilter.open) {
-      return _branches.where((b) => b.isOpen).toList();
+      return list.where((b) => b.isOpen).toList();
     }
     if (_filter == _RestaurantFilter.nearby) {
-      final sorted = List<BranchModel>.from(_branches);
+      final sorted = List<BranchModel>.from(list);
       sorted.sort((a, b) {
         final da = a.distanceKm ?? double.infinity;
         final db = b.distanceKm ?? double.infinity;
@@ -120,7 +127,7 @@ class _HomeScreenState extends State<HomeScreen> {
       });
       return sorted;
     }
-    return _branches;
+    return list.toList();
   }
 
   @override
@@ -156,9 +163,6 @@ class _HomeScreenState extends State<HomeScreen> {
       if (lat != null && lng != null) {
         params['lat'] = lat.toString();
         params['lng'] = lng.toString();
-      }
-      if (_selectedCategoryId != null) {
-        params['category'] = _selectedCategoryId!;
       }
       final query = params.isEmpty
           ? ''
@@ -325,10 +329,15 @@ class _HomeScreenState extends State<HomeScreen> {
                         final selected = _selectedCategoryId == cat.id;
                         return GestureDetector(
                           onTap: () {
+                            final hasLocalCatData = _branches.any(
+                              (b) => b.matchedCategories.isNotEmpty,
+                            );
                             setState(() {
                               _selectedCategoryId = selected ? null : cat.id;
                             });
-                            _fetchHome();
+                            if (!hasLocalCatData) {
+                              _fetchHome();
+                            }
                           },
                           child: SizedBox(
                             width: 72,

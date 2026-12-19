@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:geolocator/geolocator.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -49,8 +50,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     super.initState();
     _phoneCtrl.text = widget.authStore.user?.phone ?? '';
     _loadAddresses();
-    // Always ask/fetch current GPS location on Checkout open for Google Maps pin
-    _useCurrentGpsLocation(forceFresh: true);
+    // Attach cached/last-known GPS pin immediately, then refine non-blockingly
+    _useCurrentGpsLocation(forceFresh: false);
   }
 
   @override
@@ -117,24 +118,39 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             perm == LocationPermission.deniedForever) {
           throw Exception('Location permission is required to detect your pin.');
         }
-        final pos =
-            await Geolocator.getCurrentPosition(
-              locationSettings: const LocationSettings(
-                accuracy: LocationAccuracy.high,
-                timeLimit: Duration(seconds: 10),
-              ),
-            ).catchError((_) async {
-              final last = await Geolocator.getLastKnownPosition();
-              if (last == null) {
-                throw Exception('Unable to get current GPS location.');
-              }
-              return last;
-            });
+
+        // Fast path: check OS last-known position first (< 50ms) unless forceFresh
+        Position? pos = forceFresh
+            ? null
+            : await Geolocator.getLastKnownPosition();
+        pos ??= await Geolocator.getCurrentPosition(
+          locationSettings: const LocationSettings(
+            accuracy: LocationAccuracy.medium,
+            timeLimit: Duration(seconds: 4),
+          ),
+        ).catchError((_) async {
+          final last = await Geolocator.getLastKnownPosition();
+          if (last == null) {
+            throw Exception('Unable to get current GPS location.');
+          }
+          return last;
+        });
+
         lat = pos.latitude;
         lng = pos.longitude;
         widget.authStore.setLocation(lat, lng);
       }
 
+      // Attach Google Maps pin immediately without waiting for reverse-geocode
+      if (mounted) {
+        setState(() {
+          _gpsMapsUrl =
+              'https://maps.google.com/?q=${lat!.toStringAsFixed(6)},${lng!.toStringAsFixed(6)}';
+          _fetchingGps = false;
+        });
+      }
+
+      // Reverse-geocode in background to fill street/landmark if blank
       final geo = await widget.api.get(
         '/api/public/geocode?lat=$lat&lng=$lng',
       );
@@ -148,8 +164,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         if (lm.isNotEmpty && _landmarkCtrl.text.trim().isEmpty) {
           _landmarkCtrl.text = lm;
         }
-        _gpsMapsUrl =
-            (geo['mapsUrl'] as String?) ?? 'https://maps.google.com/?q=$lat,$lng';
+        final remoteUrl = geo['mapsUrl'] as String?;
+        if (remoteUrl != null && remoteUrl.isNotEmpty) {
+          _gpsMapsUrl = remoteUrl;
+        }
       });
     } catch (e) {
       if (mounted) {
@@ -323,21 +341,22 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     });
 
     try {
+      // Save address in parallel without delaying order placement
       if ((_addingDifferent || _selectedAddress == null) && _saveForFuture) {
-        try {
-          await widget.api.post('/api/customer/addresses', {
-            'cityId': branch.cityId,
-            'label': _addrLabel,
-            'addressLine': _addrLineCtrl.text.trim(),
-            'landmark': _landmarkCtrl.text.trim().isEmpty
-                ? null
-                : _landmarkCtrl.text.trim(),
-            'contactPhone': phone,
-            'isDefault': true,
-          });
-        } catch (_) {
-          // Do not block order placement if address save fails
-        }
+        final addrLineToSave = _addrLineCtrl.text.trim();
+        final landmarkToSave = _landmarkCtrl.text.trim();
+        unawaited(
+          widget.api
+              .post('/api/customer/addresses', {
+                'cityId': branch.cityId,
+                'label': _addrLabel,
+                'addressLine': addrLineToSave,
+                'landmark': landmarkToSave.isEmpty ? null : landmarkToSave,
+                'contactPhone': phone,
+                'isDefault': true,
+              })
+              .then<void>((_) {}, onError: (_) {}),
+        );
       }
 
       final instructionsParts = <String>[];

@@ -93,10 +93,26 @@ export async function POST(req: NextRequest) {
       ];
     }
 
-    const settings = await prisma.platformSetting.findUnique({
-      where: { id: 'default' },
-    });
+    // Batch-fetch settings, all branches, all cities, and all menuItems in parallel
+    const branchIds = [...new Set(requestedOrders.map((o) => o.branchId))];
+    const cityIds = [...new Set(requestedOrders.map((o) => o.cityId))];
+    const allItemIds = [
+      ...new Set(requestedOrders.flatMap((o) => o.items.map((i) => i.menuItemId))),
+    ];
+
+    const [settings, branches, cities, dbItems] = await Promise.all([
+      prisma.platformSetting.findUnique({ where: { id: 'default' } }),
+      prisma.branch.findMany({ where: { id: { in: branchIds } } }),
+      prisma.city.findMany({ where: { id: { in: cityIds } } }),
+      prisma.menuItem.findMany({
+        where: { id: { in: allItemIds }, isActive: true },
+      }),
+    ]);
+
     const minOrder = settings?.minimumOrderAmount ?? 0;
+    const branchMap = new Map(branches.map((b) => [b.id, b]));
+    const cityMap = new Map(cities.map((c) => [c.id, c]));
+    const itemMap = new Map(dbItems.map((i) => [i.id, i]));
 
     const preparedOrders: Array<{
       branchId: string;
@@ -115,10 +131,8 @@ export async function POST(req: NextRequest) {
     }> = [];
 
     for (const reqOrder of requestedOrders) {
-      const [branch, city] = await Promise.all([
-        prisma.branch.findUnique({ where: { id: reqOrder.branchId } }),
-        prisma.city.findUnique({ where: { id: reqOrder.cityId } }),
-      ]);
+      const branch = branchMap.get(reqOrder.branchId);
+      const city = cityMap.get(reqOrder.cityId);
 
       if (!branch || !branch.isServiceActive) {
         return badRequest('Selected restaurant branch is not available');
@@ -138,26 +152,11 @@ export async function POST(req: NextRequest) {
         return badRequest(`${branch.name} does not serve the selected city`);
       }
 
-      const menuItemIds = [...new Set(reqOrder.items.map((i) => i.menuItemId))];
-      const dbItems = await prisma.menuItem.findMany({
-        where: {
-          id: { in: menuItemIds },
-          branchId: branch.id,
-          isActive: true,
-        },
-      });
-
-      if (dbItems.length !== menuItemIds.length) {
-        return badRequest(`All items for ${branch.name} must belong to that branch`);
-      }
-
-      const itemMap = new Map(dbItems.map((i) => [i.id, i]));
       let subtotal = 0;
-
       const orderItemsData = reqOrder.items.map((requested) => {
         const dbItem = itemMap.get(requested.menuItemId);
-        if (!dbItem) {
-          throw new Error('Menu item mismatch');
+        if (!dbItem || dbItem.branchId !== branch.id) {
+          throw new Error(`Invalid menu item for ${branch.name}`);
         }
         if (!dbItem.isAvailable) {
           throw new Error(`"${dbItem.name}" is currently unavailable`);
@@ -192,50 +191,57 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    const createdOrders = await prisma.$transaction(async (tx) => {
-      const results = [];
-      for (const item of preparedOrders) {
-        const createdOrder = await tx.order.create({
-          data: {
-            orderCode: `TEMP-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-            customerId: user.id,
-            branchId: item.branchId,
-            cityId: item.cityId,
-            deliveryAddress,
-            contactPhone,
-            deliveryInstructions,
-            subtotal: item.subtotal,
-            deliveryCharge: item.deliveryCharge,
-            totalAmount: item.totalAmount,
-            paymentMethod: 'COD',
-            items: {
-              create: item.items,
-            },
-          },
-        });
-
-        const finalCode = formatOrderCode(createdOrder.orderNumber);
-        const updated = await tx.order.update({
-          where: { id: createdOrder.id },
-          data: { orderCode: finalCode },
-          include: {
-            branch: { select: { id: true, name: true, phone: true, imageUrl: true } },
-            city: { select: { id: true, name: true } },
-            items: {
-              include: {
-                menuItem: { select: { imageUrl: true } },
+    const createdOrders = await prisma.$transaction(
+      async (tx) => {
+        const results = [];
+        for (const item of preparedOrders) {
+          const createdOrder = await tx.order.create({
+            data: {
+              orderCode: `TEMP-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+              customerId: user.id,
+              branchId: item.branchId,
+              cityId: item.cityId,
+              deliveryAddress,
+              contactPhone,
+              deliveryInstructions,
+              subtotal: item.subtotal,
+              deliveryCharge: item.deliveryCharge,
+              totalAmount: item.totalAmount,
+              paymentMethod: 'COD',
+              items: {
+                create: item.items,
               },
             },
-          },
-        });
-        results.push(updated);
-      }
-      return results;
-    });
+          });
+
+          const finalCode = formatOrderCode(createdOrder.orderNumber);
+          const updated = await tx.order.update({
+            where: { id: createdOrder.id },
+            data: { orderCode: finalCode },
+            include: {
+              branch: { select: { id: true, name: true, phone: true, imageUrl: true } },
+              city: { select: { id: true, name: true } },
+              items: {
+                include: {
+                  menuItem: { select: { imageUrl: true } },
+                },
+              },
+            },
+          });
+          results.push(updated);
+        }
+        return results;
+      },
+      { maxWait: 10000, timeout: 25000 }
+    );
 
     return created({ order: createdOrders[0], orders: createdOrders });
   } catch (err) {
-    if (err instanceof Error && err.message.includes('currently unavailable')) {
+    if (
+      err instanceof Error &&
+      (err.message.includes('currently unavailable') ||
+        err.message.startsWith('Invalid menu item'))
+    ) {
       return badRequest(err.message);
     }
     return handleApiError(err);

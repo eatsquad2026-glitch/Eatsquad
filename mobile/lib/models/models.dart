@@ -96,6 +96,7 @@ class BranchModel {
   final double deliveryRadiusKm;
   final int perKmCharge;
   final List<OpeningHourSlot> openingHours;
+  final List<String> matchedCategories;
 
   const BranchModel({
     required this.id,
@@ -112,10 +113,12 @@ class BranchModel {
     this.deliveryRadiusKm = 5,
     this.perKmCharge = 15,
     this.openingHours = const [],
+    this.matchedCategories = const [],
   });
 
   factory BranchModel.fromJson(Map<String, dynamic> json) {
     final rawHours = (json['openingHours'] as List<dynamic>?) ?? [];
+    final rawCats = (json['matchedCategories'] as List<dynamic>?) ?? [];
     return BranchModel(
       id: json['id'] as String,
       cityId: (json['cityId'] as String?) ?? '',
@@ -136,6 +139,7 @@ class BranchModel {
           .whereType<Map<String, dynamic>>()
           .map(OpeningHourSlot.fromJson)
           .toList(),
+      matchedCategories: rawCats.whereType<String>().toList(),
     );
   }
 }

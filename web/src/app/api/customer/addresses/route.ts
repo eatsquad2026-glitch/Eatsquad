@@ -33,26 +33,29 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const data = addressSchema.parse(body);
 
-    const address = await prisma.$transaction(async (tx) => {
-      if (data.isDefault) {
-        await tx.customerAddress.updateMany({
-          where: { userId: user.id },
-          data: { isDefault: false },
+    const address = await prisma.$transaction(
+      async (tx) => {
+        if (data.isDefault) {
+          await tx.customerAddress.updateMany({
+            where: { userId: user.id },
+            data: { isDefault: false },
+          });
+        }
+        return tx.customerAddress.create({
+          data: {
+            userId: user.id,
+            cityId: data.cityId,
+            label: data.label.trim(),
+            addressLine: data.addressLine.trim(),
+            landmark: data.landmark?.trim() ?? null,
+            contactPhone: data.contactPhone.trim(),
+            isDefault: data.isDefault ?? false,
+          },
+          include: { city: { select: { id: true, name: true, deliveryCharge: true } } },
         });
-      }
-      return tx.customerAddress.create({
-        data: {
-          userId: user.id,
-          cityId: data.cityId,
-          label: data.label.trim(),
-          addressLine: data.addressLine.trim(),
-          landmark: data.landmark?.trim() ?? null,
-          contactPhone: data.contactPhone.trim(),
-          isDefault: data.isDefault ?? false,
-        },
-        include: { city: { select: { id: true, name: true, deliveryCharge: true } } },
-      });
-    });
+      },
+      { maxWait: 10000, timeout: 15000 }
+    );
 
     return created({ address });
   } catch (err) {

@@ -30,6 +30,9 @@ class BranchMenuScreen extends StatefulWidget {
 }
 
 class _BranchMenuScreenState extends State<BranchMenuScreen> {
+  static final Map<String, List<MenuItemModel>> _menuCache = {};
+  static final Map<String, BranchModel> _branchCache = {};
+
   bool _loading = true;
   String? _error;
 
@@ -40,17 +43,24 @@ class _BranchMenuScreenState extends State<BranchMenuScreen> {
   @override
   void initState() {
     super.initState();
-    _fullBranch = widget.branch;
+    final cachedItems = _menuCache[widget.branch.id];
+    _fullBranch = _branchCache[widget.branch.id] ?? widget.branch;
+    if (cachedItems != null) {
+      _items = cachedItems;
+      _loading = false;
+    }
     _applyCategoryFilter = widget.initialCategoryKeywords != null &&
         widget.initialCategoryKeywords!.isNotEmpty;
-    _loadMenu();
+    _loadMenu(silent: cachedItems != null);
   }
 
-  Future<void> _loadMenu() async {
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
+  Future<void> _loadMenu({bool silent = false}) async {
+    if (!silent) {
+      setState(() {
+        _loading = true;
+        _error = null;
+      });
+    }
     try {
       final data = await widget.api.get(
         '/api/public/branches/${widget.branch.id}/menu',
@@ -62,6 +72,9 @@ class _BranchMenuScreenState extends State<BranchMenuScreen> {
           .map((e) => MenuItemModel.fromJson(e as Map<String, dynamic>))
           .toList();
 
+      _branchCache[widget.branch.id] = branch;
+      _menuCache[widget.branch.id] = items;
+
       if (!mounted) return;
       setState(() {
         _fullBranch = branch;
@@ -69,7 +82,7 @@ class _BranchMenuScreenState extends State<BranchMenuScreen> {
         _loading = false;
       });
     } catch (e) {
-      if (mounted) {
+      if (mounted && !silent) {
         setState(() {
           _error = e.toString();
           _loading = false;
