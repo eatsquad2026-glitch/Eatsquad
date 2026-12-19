@@ -65,6 +65,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/brand/logo-horizontal.png
+    - assets/brand/logo-horizontal-dark.png
     - assets/brand/logo-square.png
     - assets/onboarding/splash.jpg
     - assets/onboarding/slide1.jpg

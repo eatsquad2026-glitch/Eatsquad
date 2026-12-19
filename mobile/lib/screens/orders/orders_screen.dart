@@ -70,6 +70,13 @@ class OrdersScreenState extends State<OrdersScreen> {
 
   @override
   Widget build(BuildContext context) {
+    return Container(
+      color: const Color(0xFFF4F5F7),
+      child: _buildBody(),
+    );
+  }
+
+  Widget _buildBody() {
     if (_loading) {
       return const Center(
         child: CircularProgressIndicator(color: EatsquadColors.amber),
@@ -86,7 +93,7 @@ class OrdersScreenState extends State<OrdersScreen> {
               Text(
                 _error!,
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: EatsquadColors.textSecondary),
+                style: const TextStyle(color: Color(0xFF6B7280)),
               ),
               const SizedBox(height: 12),
               ElevatedButton(
@@ -106,27 +113,18 @@ class OrdersScreenState extends State<OrdersScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Container(
-                width: 80,
-                height: 80,
-                decoration: BoxDecoration(
-                  color: EatsquadColors.darkSurface,
-                  borderRadius: BorderRadius.circular(24),
-                  border: Border.all(color: EatsquadColors.border),
-                ),
-                child: const Icon(
-                  Icons.receipt_long_outlined,
-                  size: 36,
-                  color: EatsquadColors.amber,
-                ),
+              const Icon(
+                Icons.receipt_long_outlined,
+                size: 60,
+                color: Color(0xFF9CA3AF),
               ),
-              const SizedBox(height: 18),
+              const SizedBox(height: 16),
               const Text(
                 'No orders yet',
                 style: TextStyle(
                   fontSize: 19,
                   fontWeight: FontWeight.w800,
-                  color: Colors.white,
+                  color: Color(0xFF111827),
                 ),
               ),
               const SizedBox(height: 6),
@@ -135,7 +133,7 @@ class OrdersScreenState extends State<OrdersScreen> {
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 13.5,
-                  color: EatsquadColors.textSecondary,
+                  color: Color(0xFF6B7280),
                 ),
               ),
             ],
@@ -148,8 +146,8 @@ class OrdersScreenState extends State<OrdersScreen> {
     final pastOrders = _orders.where((o) => !o.isActive).toList();
 
     return RefreshIndicator(
-      color: EatsquadColors.amber,
-      backgroundColor: EatsquadColors.darkSurface,
+      color: const Color(0xFFB45309),
+      backgroundColor: Colors.white,
       onRefresh: loadOrders,
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
@@ -160,7 +158,7 @@ class OrdersScreenState extends State<OrdersScreen> {
               style: TextStyle(
                 fontSize: 11.5,
                 fontWeight: FontWeight.w800,
-                color: EatsquadColors.textSecondary,
+                color: Color(0xFF6B7280),
                 letterSpacing: 0.7,
               ),
             ),
@@ -174,7 +172,7 @@ class OrdersScreenState extends State<OrdersScreen> {
               style: TextStyle(
                 fontSize: 11.5,
                 fontWeight: FontWeight.w800,
-                color: EatsquadColors.textSecondary,
+                color: Color(0xFF6B7280),
                 letterSpacing: 0.7,
               ),
             ),
@@ -193,7 +191,7 @@ class OrdersScreenState extends State<OrdersScreen> {
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
       child: Material(
-        color: EatsquadColors.darkSurface,
+        color: Colors.white,
         borderRadius: BorderRadius.circular(20),
         child: InkWell(
           borderRadius: BorderRadius.circular(20),
@@ -201,13 +199,16 @@ class OrdersScreenState extends State<OrdersScreen> {
           child: Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
+              color: Colors.white,
               borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: EatsquadColors.border),
-              gradient: const LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [Color(0xFF171B23), Color(0xFF12151B)],
-              ),
+              border: Border.all(color: const Color(0xFFE5E7EB)),
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0x0D000000),
+                  blurRadius: 10,
+                  offset: Offset(0, 3),
+                ),
+              ],
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -219,11 +220,9 @@ class OrdersScreenState extends State<OrdersScreen> {
                       width: 56,
                       height: 56,
                       decoration: BoxDecoration(
-                        color: const Color(0xFF0A0B0E),
+                        color: const Color(0xFFF9FAFB),
                         borderRadius: BorderRadius.circular(14),
-                        border: Border.all(
-                          color: EatsquadColors.amber.withValues(alpha: 0.3),
-                        ),
+                        border: Border.all(color: const Color(0xFFE5E7EB)),
                       ),
                       padding: const EdgeInsets.all(5),
                       clipBehavior: Clip.antiAlias,
@@ -257,7 +256,7 @@ class OrdersScreenState extends State<OrdersScreen> {
                             style: const TextStyle(
                               fontSize: 17,
                               fontWeight: FontWeight.w800,
-                              color: Colors.white,
+                              color: Color(0xFF111827),
                             ),
                           ),
                           const SizedBox(height: 3),
@@ -266,7 +265,7 @@ class OrdersScreenState extends State<OrdersScreen> {
                             style: const TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
-                              color: EatsquadColors.textSecondary,
+                              color: Color(0xFF6B7280),
                             ),
                           ),
                         ],
@@ -277,7 +276,7 @@ class OrdersScreenState extends State<OrdersScreen> {
                   ],
                 ),
                 const SizedBox(height: 14),
-                const Divider(height: 1, color: EatsquadColors.border),
+                const Divider(height: 1, color: Color(0xFFE5E7EB)),
                 const SizedBox(height: 14),
 
                 // Item Rows with Photos
@@ -301,7 +300,7 @@ class OrdersScreenState extends State<OrdersScreen> {
                             style: const TextStyle(
                               fontSize: 13.5,
                               fontWeight: FontWeight.w600,
-                              color: Color(0xFFE5E7EB),
+                              color: Color(0xFF374151),
                             ),
                           ),
                         ),
@@ -311,7 +310,7 @@ class OrdersScreenState extends State<OrdersScreen> {
                           style: const TextStyle(
                             fontSize: 13.5,
                             fontWeight: FontWeight.w700,
-                            color: Colors.white,
+                            color: Color(0xFF111827),
                           ),
                         ),
                       ],
@@ -326,12 +325,12 @@ class OrdersScreenState extends State<OrdersScreen> {
                       style: const TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
-                        color: EatsquadColors.textSecondary,
+                        color: Color(0xFF6B7280),
                       ),
                     ),
                   ),
 
-                const Divider(height: 16, color: EatsquadColors.border),
+                const Divider(height: 16, color: Color(0xFFE5E7EB)),
 
                 // Footer: Total + Track / View Details
                 Row(
@@ -342,7 +341,7 @@ class OrdersScreenState extends State<OrdersScreen> {
                       style: const TextStyle(
                         fontWeight: FontWeight.w800,
                         fontSize: 15.5,
-                        color: Colors.white,
+                        color: Color(0xFF111827),
                       ),
                     ),
                     Row(
@@ -350,7 +349,7 @@ class OrdersScreenState extends State<OrdersScreen> {
                         Text(
                           order.isActive ? 'Track Order' : 'View Details',
                           style: const TextStyle(
-                            color: EatsquadColors.amber,
+                            color: Color(0xFFB45309),
                             fontWeight: FontWeight.w700,
                             fontSize: 13.5,
                           ),
@@ -359,7 +358,7 @@ class OrdersScreenState extends State<OrdersScreen> {
                         const Icon(
                           Icons.arrow_forward_rounded,
                           size: 16,
-                          color: EatsquadColors.amber,
+                          color: Color(0xFFB45309),
                         ),
                       ],
                     ),

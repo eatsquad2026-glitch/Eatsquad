@@ -8,11 +8,22 @@ import {
   isBranchCurrentlyOpen,
 } from '@/lib/geo';
 
+const CATEGORY_KEYWORDS: Record<string, string[]> = {
+  biryani: ['biryani', 'briyani', 'biriyani', 'pulao'],
+  grill: ['grill', 'tandoori', 'tikka', 'bbq', 'kebab', 'alfaham'],
+  parotta: ['parota', 'parotta', 'dosa', 'dosai', 'roti', 'naan', 'chapathi', 'idly', 'idli'],
+  gravy: ['gravy', 'masala', 'curry', 'kulambu', 'korma', 'butter chicken'],
+  rice: ['fried rice', 'noodles', 'schezwan', 'chilli'],
+  fry: ['fry', '65', 'roast', 'pepper', 'lollipop', 'wings'],
+};
+
 export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
     const cityIdParam = searchParams.get('cityId');
     const search = searchParams.get('search')?.trim();
+    const category = searchParams.get('category')?.trim().toLowerCase();
+    const categoryKeywords = category ? CATEGORY_KEYWORDS[category] : undefined;
     const latParam = searchParams.get('lat');
     const lngParam = searchParams.get('lng');
 
@@ -56,6 +67,18 @@ export async function GET(req: NextRequest) {
                   },
                 },
               ],
+            }
+          : {}),
+        ...(categoryKeywords && categoryKeywords.length > 0
+          ? {
+              menuItems: {
+                some: {
+                  isActive: true,
+                  OR: categoryKeywords.map((k) => ({
+                    name: { contains: k, mode: 'insensitive' as const },
+                  })),
+                },
+              },
             }
           : {}),
       },

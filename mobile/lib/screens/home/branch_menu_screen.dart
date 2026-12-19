@@ -11,6 +11,8 @@ class BranchMenuScreen extends StatefulWidget {
   final BranchModel branch;
   final int cityDeliveryCharge;
   final VoidCallback onOpenCartTab;
+  final String? initialCategoryLabel;
+  final List<String>? initialCategoryKeywords;
 
   const BranchMenuScreen({
     super.key,
@@ -19,6 +21,8 @@ class BranchMenuScreen extends StatefulWidget {
     required this.branch,
     required this.cityDeliveryCharge,
     required this.onOpenCartTab,
+    this.initialCategoryLabel,
+    this.initialCategoryKeywords,
   });
 
   @override
@@ -31,11 +35,14 @@ class _BranchMenuScreenState extends State<BranchMenuScreen> {
 
   BranchModel? _fullBranch;
   List<MenuItemModel> _items = [];
+  bool _applyCategoryFilter = true;
 
   @override
   void initState() {
     super.initState();
     _fullBranch = widget.branch;
+    _applyCategoryFilter = widget.initialCategoryKeywords != null &&
+        widget.initialCategoryKeywords!.isNotEmpty;
     _loadMenu();
   }
 
@@ -71,7 +78,16 @@ class _BranchMenuScreenState extends State<BranchMenuScreen> {
     }
   }
 
-  List<MenuItemModel> get _filteredItems => _items;
+  List<MenuItemModel> get _filteredItems {
+    final keywords = widget.initialCategoryKeywords;
+    if (!_applyCategoryFilter || keywords == null || keywords.isEmpty) {
+      return _items;
+    }
+    return _items.where((item) {
+      final lower = item.name.toLowerCase();
+      return keywords.any((k) => lower.contains(k));
+    }).toList();
+  }
 
   Future<void> _handleAddItem(MenuItemModel item) async {
     final activeBranch = _fullBranch ?? widget.branch;
@@ -190,6 +206,69 @@ class _BranchMenuScreenState extends State<BranchMenuScreen> {
               ? Center(child: Text(_error!))
               : Column(
                   children: [
+                    if (_applyCategoryFilter &&
+                        widget.initialCategoryLabel != null)
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
+                        child: Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 6,
+                              ),
+                              decoration: BoxDecoration(
+                                color: EatsquadColors.amber.withValues(
+                                  alpha: 0.14,
+                                ),
+                                borderRadius: BorderRadius.circular(20),
+                                border: Border.all(
+                                  color: EatsquadColors.amber.withValues(
+                                    alpha: 0.45,
+                                  ),
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    'Filtered: ${widget.initialCategoryLabel}',
+                                    style: const TextStyle(
+                                      color: EatsquadColors.amber,
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  GestureDetector(
+                                    onTap: () => setState(
+                                      () => _applyCategoryFilter = false,
+                                    ),
+                                    child: const Icon(
+                                      Icons.close_rounded,
+                                      size: 16,
+                                      color: EatsquadColors.amber,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const Spacer(),
+                            TextButton(
+                              onPressed: () =>
+                                  setState(() => _applyCategoryFilter = false),
+                              child: const Text(
+                                'Show All',
+                                style: TextStyle(
+                                  color: EatsquadColors.amber,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     // Food Items List
                     Expanded(
                       child: filtered.isEmpty

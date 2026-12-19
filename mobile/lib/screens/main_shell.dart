@@ -73,14 +73,35 @@ class _MainShellState extends State<MainShell> {
             }
           },
           child: Scaffold(
+            backgroundColor: (_tabIndex == 1 || _tabIndex == 2 || _tabIndex == 3)
+                ? const Color(0xFFF4F5F7)
+                : const Color(0xFF0A0B0E),
             appBar: (_tabIndex == 0 || _tabIndex == 3)
                 ? null
                 : AppBar(
+                    backgroundColor: Colors.white,
+                    foregroundColor: const Color(0xFF111827),
+                    surfaceTintColor: Colors.transparent,
+                    elevation: 0,
+                    bottom: const PreferredSize(
+                      preferredSize: Size.fromHeight(1),
+                      child: Divider(
+                        height: 1,
+                        thickness: 1,
+                        color: Color(0xFFE5E7EB),
+                      ),
+                    ),
                     leading: IconButton(
                       icon: const Icon(Icons.arrow_back_rounded),
                       onPressed: () => setState(() => _tabIndex = 0),
                     ),
-                    title: Text(titles[_tabIndex]),
+                    title: Text(
+                      titles[_tabIndex],
+                      style: const TextStyle(
+                        color: Color(0xFF111827),
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
                   ),
           body: IndexedStack(
             index: _tabIndex,
@@ -121,10 +142,17 @@ class _MainShellState extends State<MainShell> {
           ),
           bottomNavigationBar: Container(
             decoration: const BoxDecoration(
-              color: Color(0xFF0D0F14),
+              color: Colors.white,
               border: Border(
-                top: BorderSide(color: Color(0x1AFFFFFF), width: 1),
+                top: BorderSide(color: Color(0xFFE5E7EB), width: 1),
               ),
+              boxShadow: [
+                BoxShadow(
+                  color: Color(0x12000000),
+                  blurRadius: 12,
+                  offset: Offset(0, -3),
+                ),
+              ],
             ),
             child: SafeArea(
               top: false,
@@ -196,7 +224,9 @@ class _BottomNavItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const gold = Color(0xFFFACC15);
-    final color = selected ? gold : const Color(0xFFD1D5DB);
+    const activeColor = Color(0xFF111827);
+    const inactiveColor = Color(0xFF6B7280);
+    final color = selected ? activeColor : inactiveColor;
 
     return Expanded(
       child: InkWell(

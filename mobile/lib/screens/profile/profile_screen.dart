@@ -36,7 +36,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: const Color(0xFF151821),
+      backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
@@ -56,20 +56,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
               style: TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.w800,
-                color: Colors.white,
+                color: Color(0xFF111827),
               ),
             ),
             const SizedBox(height: 16),
             TextField(
               controller: nameCtrl,
-              style: const TextStyle(color: Colors.white),
+              style: const TextStyle(color: Color(0xFF111827)),
               decoration: const InputDecoration(labelText: 'Full Name'),
             ),
             const SizedBox(height: 12),
             TextField(
               controller: phoneCtrl,
               keyboardType: TextInputType.phone,
-              style: const TextStyle(color: Colors.white),
+              style: const TextStyle(color: Color(0xFF111827)),
               decoration: const InputDecoration(labelText: 'Mobile Number'),
             ),
             const SizedBox(height: 18),
@@ -133,6 +133,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final topPad = MediaQuery.of(context).padding.top;
+
     return ListenableBuilder(
       listenable: widget.authStore,
       builder: (context, _) {
@@ -141,275 +143,255 @@ class _ProfileScreenState extends State<ProfileScreen> {
             (user?.name.isNotEmpty == true ? user!.name[0] : 'E').toUpperCase();
 
         return Container(
-          color: const Color(0xFF0B0D12),
-          child: SafeArea(
-            bottom: false,
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 28),
-              children: [
-                // Header + top-right blended food graphic overlapping above the user card
-                Stack(
-                  clipBehavior: Clip.none,
+          color: const Color(0xFF0A0B0E),
+          child: ListView(
+            padding: EdgeInsets.zero,
+            children: [
+              // Dark Top Branded Header + User Card
+              Padding(
+                padding: EdgeInsets.fromLTRB(18, topPad + 14, 18, 22),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Positioned(
-                      right: -6,
-                      top: 26,
-                      width: 155,
-                      height: 155,
-                      child: IgnorePointer(
-                        child: ShaderMask(
-                          shaderCallback: (rect) => const RadialGradient(
-                            center: Alignment(0.15, -0.05),
-                            radius: 0.78,
-                            colors: [
-                              Colors.white,
-                              Colors.white,
-                              Colors.transparent,
-                            ],
-                            stops: [0.0, 0.58, 1.0],
-                          ).createShader(rect),
-                          blendMode: BlendMode.dstIn,
-                          child: Opacity(
-                            opacity: 0.92,
-                            child: Image.asset(
-                              'assets/home/banner_burger.jpg',
-                              fit: BoxFit.cover,
-                            ),
-                          ),
-                        ),
+                    Image.asset(
+                      'assets/brand/logo-horizontal.png',
+                      height: 38,
+                      fit: BoxFit.contain,
+                      filterQuality: FilterQuality.high,
+                    ),
+                    const SizedBox(height: 16),
+                    const Text(
+                      'My Profile',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 26,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.4,
                       ),
                     ),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Image.asset(
-                          'assets/brand/logo-horizontal.png',
-                          height: 40,
-                          fit: BoxFit.contain,
+                    const SizedBox(height: 4),
+                    const Text(
+                      'Manage your account and preferences',
+                      style: TextStyle(
+                        color: Color(0xFF9CA3AF),
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+
+                    // Dark-Gold User Card inside Dark Header
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 16,
+                      ),
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [
+                            Color(0xFF1A1E28),
+                            Color(0xFF12151D),
+                          ],
                         ),
-                        const SizedBox(height: 14),
-                        const Text(
-                          'My Profile',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 26,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: -0.4,
-                          ),
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(
+                          color: EatsquadColors.amber.withValues(alpha: 0.48),
+                          width: 1.1,
                         ),
-                        const SizedBox(height: 4),
-                        const Text(
-                          'Manage your account and preferences',
-                          style: TextStyle(
-                            color: Color(0xFF9CA3AF),
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                        const SizedBox(height: 18),
-                        // User Profile Card
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 16,
-                          ),
-                          decoration: BoxDecoration(
-                            gradient: const LinearGradient(
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                              colors: [
-                                Color(0xFF1A1D26),
-                                Color(0xFF13161E),
-                              ],
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 52,
+                            height: 52,
+                            decoration: const BoxDecoration(
+                              color: EatsquadColors.amber,
+                              shape: BoxShape.circle,
                             ),
-                            borderRadius: BorderRadius.circular(18),
-                            border: Border.all(
-                              color: EatsquadColors.amber.withValues(alpha: 0.45),
-                              width: 1.1,
-                            ),
-                            boxShadow: const [
-                              BoxShadow(
-                                color: Color(0x66000000),
-                                blurRadius: 18,
-                                offset: Offset(0, 8),
+                            alignment: Alignment.center,
+                            child: Text(
+                              initial,
+                              style: const TextStyle(
+                                color: Color(0xFF0A0B0E),
+                                fontSize: 22,
+                                fontWeight: FontWeight.w800,
                               ),
-                            ],
+                            ),
                           ),
-                          child: Row(
-                            children: [
-                              Container(
-                                width: 52,
-                                height: 52,
-                                decoration: const BoxDecoration(
-                                  color: EatsquadColors.amber,
-                                  shape: BoxShape.circle,
-                                ),
-                                alignment: Alignment.center,
-                                child: Text(
-                                  initial,
+                          Container(
+                            width: 1,
+                            height: 38,
+                            margin: const EdgeInsets.symmetric(horizontal: 14),
+                            color: const Color(0xFF2B3140),
+                          ),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  user?.name ?? 'Customer',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(
-                                    color: Color(0xFF0A0B0E),
-                                    fontSize: 22,
+                                    color: Colors.white,
+                                    fontSize: 17.5,
                                     fontWeight: FontWeight.w800,
                                   ),
                                 ),
-                              ),
-                              Container(
-                                width: 1,
-                                height: 38,
-                                margin: const EdgeInsets.symmetric(
-                                  horizontal: 14,
-                                ),
-                                color: const Color(0xFF282E3A),
-                              ),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      user?.name ?? 'Customer',
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 17.5,
-                                        fontWeight: FontWeight.w800,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 3),
-                                    Text(
-                                      user?.email ?? '',
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        color: Color(0xFF9CA3AF),
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w500,
-                                      ),
-                                    ),
-                                    if (user?.phone != null &&
-                                        user!.phone!.isNotEmpty) ...[
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        user.phone!,
-                                        style: const TextStyle(
-                                          color: Color(0xFF7D8596),
-                                          fontSize: 12,
-                                        ),
-                                      ),
-                                    ],
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              Material(
-                                color: const Color(0xFF1D222D),
-                                borderRadius: BorderRadius.circular(12),
-                                child: InkWell(
-                                  onTap: _openEditProfile,
-                                  borderRadius: BorderRadius.circular(12),
-                                  child: Container(
-                                    width: 40,
-                                    height: 40,
-                                    decoration: BoxDecoration(
-                                      borderRadius: BorderRadius.circular(12),
-                                      border: Border.all(
-                                        color: const Color(0xFF2E3545),
-                                      ),
-                                    ),
-                                    child: const Icon(
-                                      Icons.edit_outlined,
-                                      color: Colors.white70,
-                                      size: 18,
-                                    ),
+                                const SizedBox(height: 3),
+                                Text(
+                                  user?.email ?? '',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    color: Color(0xFF9CA3AF),
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w500,
                                   ),
                                 ),
-                              ),
-                            ],
+                                if (user?.phone != null &&
+                                    user!.phone!.isNotEmpty) ...[
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    user.phone!,
+                                    style: const TextStyle(
+                                      color: Color(0xFF9CA3AF),
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
                           ),
+                          const SizedBox(width: 10),
+                          Material(
+                            color: const Color(0xFF1F2430),
+                            borderRadius: BorderRadius.circular(12),
+                            child: InkWell(
+                              onTap: _openEditProfile,
+                              borderRadius: BorderRadius.circular(12),
+                              child: Container(
+                                width: 40,
+                                height: 40,
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(
+                                    color: const Color(0xFF32394A),
+                                  ),
+                                ),
+                                child: const Icon(
+                                  Icons.edit_outlined,
+                                  color: Colors.white70,
+                                  size: 18,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+              // Light Rounded Sheet Body
+              Container(
+                constraints: BoxConstraints(
+                  minHeight:
+                      (MediaQuery.of(context).size.height - topPad - 260).clamp(
+                    320.0,
+                    double.infinity,
+                  ),
+                ),
+                decoration: const BoxDecoration(
+                  color: Color(0xFFF4F5F7),
+                  borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+                ),
+                padding: const EdgeInsets.fromLTRB(16, 22, 16, 28),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const _SectionHeading(title: 'Support'),
+                    const SizedBox(height: 10),
+                    _LightCardGroup(
+                      children: [
+                        _ProfileTile(
+                          icon: Icons.chat_bubble_outline_rounded,
+                          iconColor: const Color(0xFF16A34A),
+                          iconBg: const Color(0xFFDCFCE7),
+                          title: 'WhatsApp Support',
+                          subtitle: widget.settings.supportWhatsapp.isNotEmpty
+                              ? widget.settings.supportWhatsapp
+                              : 'Chat with Eatsquad support',
+                          onTap: _openWhatsApp,
+                        ),
+                        const _CardDivider(),
+                        _ProfileTile(
+                          icon: Icons.call_rounded,
+                          iconColor: const Color(0xFFB45309),
+                          iconBg: const Color(0xFFFEF3C7),
+                          title: 'Call Support',
+                          subtitle: widget.settings.supportPhone.isNotEmpty
+                              ? widget.settings.supportPhone
+                              : 'Speak with Eatsquad support',
+                          onTap: _callSupport,
+                        ),
+                      ],
+                    ),
+
+                    const SizedBox(height: 22),
+                    const _SectionHeading(title: 'Information'),
+                    const SizedBox(height: 10),
+                    _LightCardGroup(
+                      children: [
+                        _ProfileTile(
+                          icon: Icons.verified_user_outlined,
+                          iconColor: const Color(0xFF374151),
+                          iconBg: Colors.transparent,
+                          title: 'Privacy Policy',
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) =>
+                                  LegalScreen(doc: widget.privacyPolicy),
+                            ),
+                          ),
+                        ),
+                        const _CardDivider(),
+                        _ProfileTile(
+                          icon: Icons.description_outlined,
+                          iconColor: const Color(0xFF374151),
+                          iconBg: Colors.transparent,
+                          title: 'Terms & Conditions',
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => LegalScreen(doc: widget.terms),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+
+                    const SizedBox(height: 16),
+                    _LightCardGroup(
+                      children: [
+                        _ProfileTile(
+                          icon: Icons.logout_rounded,
+                          iconColor: const Color(0xFFDC2626),
+                          iconBg: Colors.transparent,
+                          title: 'Sign Out',
+                          onTap: () async {
+                            widget.cartStore.clear();
+                            await widget.authStore.logout();
+                          },
                         ),
                       ],
                     ),
                   ],
                 ),
-
-                const SizedBox(height: 24),
-                const _SectionHeading(title: 'Support'),
-                const SizedBox(height: 10),
-                _DarkCardGroup(
-                  children: [
-                    _ProfileTile(
-                      icon: Icons.chat_bubble_outline_rounded,
-                      iconColor: const Color(0xFF25D366),
-                      iconBg: const Color(0xFF122C20),
-                      title: 'WhatsApp Support',
-                      subtitle: widget.settings.supportWhatsapp.isNotEmpty
-                          ? widget.settings.supportWhatsapp
-                          : 'Chat with Eatsquad support',
-                      onTap: _openWhatsApp,
-                    ),
-                    const _CardDivider(),
-                    _ProfileTile(
-                      icon: Icons.call_rounded,
-                      iconColor: EatsquadColors.amber,
-                      iconBg: const Color(0xFF242112),
-                      title: 'Call Support',
-                      subtitle: widget.settings.supportPhone.isNotEmpty
-                          ? widget.settings.supportPhone
-                          : 'Speak with Eatsquad support',
-                      onTap: _callSupport,
-                    ),
-                  ],
-                ),
-
-                const SizedBox(height: 22),
-                const _SectionHeading(title: 'Information'),
-                const SizedBox(height: 10),
-                _DarkCardGroup(
-                  children: [
-                    _ProfileTile(
-                      icon: Icons.verified_user_outlined,
-                      iconColor: Colors.white,
-                      iconBg: Colors.transparent,
-                      title: 'Privacy Policy',
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => LegalScreen(doc: widget.privacyPolicy),
-                        ),
-                      ),
-                    ),
-                    const _CardDivider(),
-                    _ProfileTile(
-                      icon: Icons.description_outlined,
-                      iconColor: Colors.white,
-                      iconBg: Colors.transparent,
-                      title: 'Terms & Conditions',
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => LegalScreen(doc: widget.terms),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-
-                const SizedBox(height: 16),
-                _DarkCardGroup(
-                  children: [
-                    _ProfileTile(
-                      icon: Icons.logout_rounded,
-                      iconColor: Colors.white,
-                      iconBg: Colors.transparent,
-                      title: 'Sign Out',
-                      onTap: () async {
-                        widget.cartStore.clear();
-                        await widget.authStore.logout();
-                      },
-                    ),
-                  ],
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
         );
       },
@@ -437,7 +419,7 @@ class _SectionHeading extends StatelessWidget {
         Text(
           title,
           style: const TextStyle(
-            color: Colors.white,
+            color: Color(0xFF111827),
             fontSize: 16,
             fontWeight: FontWeight.w800,
           ),
@@ -447,17 +429,24 @@ class _SectionHeading extends StatelessWidget {
   }
 }
 
-class _DarkCardGroup extends StatelessWidget {
+class _LightCardGroup extends StatelessWidget {
   final List<Widget> children;
-  const _DarkCardGroup({required this.children});
+  const _LightCardGroup({required this.children});
 
   @override
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: const Color(0xFF151821),
+        color: Colors.white,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFF222733)),
+        border: Border.all(color: const Color(0xFFE5E7EB)),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x0A000000),
+            blurRadius: 10,
+            offset: Offset(0, 3),
+          ),
+        ],
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(children: children),
@@ -473,7 +462,7 @@ class _CardDivider extends StatelessWidget {
     return const Divider(
       height: 1,
       thickness: 1,
-      color: Color(0xFF222733),
+      color: Color(0xFFE5E7EB),
     );
   }
 }
@@ -524,7 +513,7 @@ class _ProfileTile extends StatelessWidget {
                     Text(
                       title,
                       style: const TextStyle(
-                        color: Colors.white,
+                        color: Color(0xFF111827),
                         fontSize: 15,
                         fontWeight: FontWeight.w700,
                       ),
@@ -534,7 +523,7 @@ class _ProfileTile extends StatelessWidget {
                       Text(
                         subtitle!,
                         style: const TextStyle(
-                          color: Color(0xFF9CA3AF),
+                          color: Color(0xFF6B7280),
                           fontSize: 12.5,
                         ),
                       ),
