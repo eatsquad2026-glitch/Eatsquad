@@ -29,7 +29,6 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   final _instructionsCtrl = TextEditingController();
   final _phoneCtrl = TextEditingController();
 
-  // Inline / New Address detail boxes
   String _addrLabel = 'Home';
   final _addrLineCtrl = TextEditingController();
   final _landmarkCtrl = TextEditingController();
@@ -50,6 +49,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     super.initState();
     _phoneCtrl.text = widget.authStore.user?.phone ?? '';
     _loadAddresses();
+    // Always ask/fetch current GPS location on Checkout open for Google Maps pin
+    _useCurrentGpsLocation(forceFresh: true);
   }
 
   @override
@@ -94,14 +95,14 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     }
   }
 
-  Future<void> _useCurrentGpsLocation() async {
+  Future<void> _useCurrentGpsLocation({bool forceFresh = false}) async {
     setState(() {
       _fetchingGps = true;
       _error = null;
     });
     try {
-      double? lat = widget.authStore.latitude;
-      double? lng = widget.authStore.longitude;
+      double? lat = forceFresh ? null : widget.authStore.latitude;
+      double? lng = forceFresh ? null : widget.authStore.longitude;
 
       if (lat == null || lng == null) {
         final enabled = await Geolocator.isLocationServiceEnabled();
@@ -114,16 +115,21 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         }
         if (perm == LocationPermission.denied ||
             perm == LocationPermission.deniedForever) {
-          throw Exception('Location permission is required to detect address.');
+          throw Exception('Location permission is required to detect your pin.');
         }
         final pos =
-            await Geolocator.getLastKnownPosition() ??
             await Geolocator.getCurrentPosition(
               locationSettings: const LocationSettings(
-                accuracy: LocationAccuracy.medium,
-                timeLimit: Duration(seconds: 8),
+                accuracy: LocationAccuracy.high,
+                timeLimit: Duration(seconds: 10),
               ),
-            );
+            ).catchError((_) async {
+              final last = await Geolocator.getLastKnownPosition();
+              if (last == null) {
+                throw Exception('Unable to get current GPS location.');
+              }
+              return last;
+            });
         lat = pos.latitude;
         lng = pos.longitude;
         widget.authStore.setLocation(lat, lng);
@@ -134,12 +140,16 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       );
       if (!mounted) return;
       setState(() {
-        _addrLineCtrl.text = (geo['addressLine'] as String?) ?? '';
+        final detectedLine = (geo['addressLine'] as String?) ?? '';
+        if (_addrLineCtrl.text.trim().isEmpty && detectedLine.isNotEmpty) {
+          _addrLineCtrl.text = detectedLine;
+        }
         final lm = (geo['landmark'] as String?) ?? '';
         if (lm.isNotEmpty && _landmarkCtrl.text.trim().isEmpty) {
           _landmarkCtrl.text = lm;
         }
-        _gpsMapsUrl = geo['mapsUrl'] as String?;
+        _gpsMapsUrl =
+            (geo['mapsUrl'] as String?) ?? 'https://maps.google.com/?q=$lat,$lng';
       });
     } catch (e) {
       if (mounted) {
@@ -155,7 +165,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   Future<void> _openAddressPickerSheet() async {
     await showModalBottomSheet<void>(
       context: context,
-      backgroundColor: EatsquadColors.darkSurface,
+      backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
@@ -174,7 +184,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                     style: TextStyle(
                       fontSize: 17,
                       fontWeight: FontWeight.w800,
-                      color: Colors.white,
+                      color: Color(0xFF111827),
                     ),
                   ),
                   TextButton.icon(
@@ -183,30 +193,37 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                       setState(() {
                         _addingDifferent = true;
                         _selectedAddress = null;
-                        _addrLineCtrl.clear();
-                        _landmarkCtrl.clear();
-                        _gpsMapsUrl = null;
                       });
                     },
-                    icon: const Icon(Icons.add_rounded, size: 18),
-                    label: const Text('New Address'),
+                    icon: const Icon(
+                      Icons.add,
+                      size: 18,
+                      color: Color(0xFFB45309),
+                    ),
+                    label: const Text(
+                      'New Address',
+                      style: TextStyle(
+                        color: Color(0xFFB45309),
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                   ),
                 ],
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 10),
               ..._addresses.map((addr) {
                 final selected = _selectedAddress?.id == addr.id;
                 return Container(
                   margin: const EdgeInsets.only(bottom: 8),
                   decoration: BoxDecoration(
                     color: selected
-                        ? EatsquadColors.amber.withValues(alpha: 0.12)
-                        : EatsquadColors.darkElevated,
+                        ? const Color(0xFFFEF3C7)
+                        : const Color(0xFFF9FAFB),
                     borderRadius: BorderRadius.circular(14),
                     border: Border.all(
                       color: selected
-                          ? EatsquadColors.amber
-                          : EatsquadColors.border,
+                          ? const Color(0xFFF59E0B)
+                          : const Color(0xFFE5E7EB),
                     ),
                   ),
                   child: ListTile(
@@ -223,27 +240,27 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                           ? Icons.radio_button_checked
                           : Icons.radio_button_off,
                       color: selected
-                          ? EatsquadColors.amber
-                          : EatsquadColors.textSecondary,
+                          ? const Color(0xFFB45309)
+                          : const Color(0xFF9CA3AF),
                     ),
                     title: Text(
                       addr.label,
                       style: const TextStyle(
-                        color: Colors.white,
+                        color: Color(0xFF111827),
                         fontWeight: FontWeight.w700,
                       ),
                     ),
                     subtitle: Text(
                       '${addr.formattedAddress}\nPhone: ${addr.contactPhone}',
                       style: const TextStyle(
-                        color: EatsquadColors.textSecondary,
+                        color: Color(0xFF6B7280),
                         fontSize: 12.5,
                       ),
                     ),
                     trailing: IconButton(
                       icon: const Icon(
                         Icons.delete_outline,
-                        color: EatsquadColors.textSecondary,
+                        color: Color(0xFF6B7280),
                         size: 19,
                       ),
                       onPressed: () async {
@@ -292,7 +309,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       if (line.length < 5) {
         setState(
           () => _error =
-              'Please enter your street address or tap "Use Current Location".',
+              'Please enter your street address or tap "Detect Current Location".',
         );
         return;
       }
@@ -306,7 +323,6 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     });
 
     try {
-      // Auto-save new address for future orders if enabled
       if ((_addingDifferent || _selectedAddress == null) && _saveForFuture) {
         try {
           await widget.api.post('/api/customer/addresses', {
@@ -376,268 +392,404 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     }
   }
 
+  InputDecoration _lightInputDecoration(String hint) {
+    return InputDecoration(
+      hintText: hint,
+      hintStyle: const TextStyle(color: Color(0xFF9CA3AF), fontSize: 13.5),
+      filled: true,
+      fillColor: const Color(0xFFF9FAFB),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: Color(0xFFE5E7EB)),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: Color(0xFFE5E7EB)),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: Color(0xFFF59E0B), width: 1.5),
+      ),
+    );
+  }
+
+  Widget _lightCard({required Widget child}) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: const Color(0xFFE5E7EB)),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x0A000000),
+            blurRadius: 10,
+            offset: Offset(0, 3),
+          ),
+        ],
+      ),
+      child: child,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final groupCount = widget.cartStore.groups.length;
+
     return Scaffold(
-      appBar: AppBar(title: const Text('Checkout')),
-      bottomNavigationBar: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
-          child: Container(
-            height: 70,
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            decoration: BoxDecoration(
-              color: const Color(0xFF161A23),
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(
-                color: EatsquadColors.amber.withValues(alpha: 0.55),
-                width: 1.2,
-              ),
-              boxShadow: const [
-                BoxShadow(
-                  color: Color(0x80000000),
-                  blurRadius: 18,
-                  offset: Offset(0, 6),
-                ),
-              ],
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'TOTAL PAYABLE',
-                        style: TextStyle(
-                          color: Color(0xFF9CA3AF),
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 0.6,
-                        ),
-                      ),
-                      const SizedBox(height: 1),
-                      Text(
-                        '₹${widget.cartStore.totalAmount}',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 19,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                SizedBox(
-                  height: 44,
-                  child: ElevatedButton(
-                    onPressed: _placingOrder ? null : _placeOrder,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: EatsquadColors.amber,
-                      foregroundColor: const Color(0xFF0A0B0E),
-                      padding: const EdgeInsets.symmetric(horizontal: 18),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
+      backgroundColor: const Color(0xFFF4F5F7),
+      appBar: AppBar(
+        backgroundColor: Colors.white,
+        foregroundColor: const Color(0xFF111827),
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(1),
+          child: Divider(height: 1, thickness: 1, color: Color(0xFFE5E7EB)),
+        ),
+        title: const Text(
+          'Checkout',
+          style: TextStyle(
+            color: Color(0xFF111827),
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+      ),
+      bottomNavigationBar: Container(
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          border: Border(top: BorderSide(color: Color(0xFFE5E7EB), width: 1)),
+        ),
+        child: SafeArea(
+          top: false,
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'TOTAL PAYABLE',
+                      style: TextStyle(
+                        color: Color(0xFF6B7280),
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.6,
                       ),
                     ),
-                    child: _placingOrder
-                        ? const SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2.2,
-                              color: Color(0xFF0A0B0E),
-                            ),
-                          )
-                        : const Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                'Place Order',
-                                style: TextStyle(
-                                  fontSize: 14.5,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                              SizedBox(width: 6),
-                              Icon(Icons.check_circle_outline_rounded, size: 18),
-                            ],
-                          ),
-                  ),
+                    const SizedBox(height: 1),
+                    Text(
+                      '₹${widget.cartStore.totalAmount}',
+                      style: const TextStyle(
+                        color: Color(0xFF111827),
+                        fontSize: 20,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
+              ),
+              SizedBox(
+                height: 50,
+                child: ElevatedButton(
+                  onPressed: _placingOrder ? null : _placeOrder,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: EatsquadColors.amber,
+                    foregroundColor: const Color(0xFF0A0B0E),
+                    elevation: 0,
+                    padding: const EdgeInsets.symmetric(horizontal: 22),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  child: _placingOrder
+                      ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2.2,
+                            color: Color(0xFF0A0B0E),
+                          ),
+                        )
+                      : const Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              'Place Order',
+                              style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            SizedBox(width: 6),
+                            Icon(Icons.check_circle_outline_rounded, size: 18),
+                          ],
+                        ),
+                ),
+              ),
+            ],
           ),
         ),
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
         children: [
-          if (_error != null) ...[
+          if (groupCount > 1) ...[
             Container(
-              padding: const EdgeInsets.all(12),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
               decoration: BoxDecoration(
-                color: const Color(0xFF1F1215),
+                color: const Color(0xFFFEF3C7),
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: const Color(0xFFEF4444).withValues(alpha: 0.45),
-                ),
+                border: Border.all(color: const Color(0xFFF59E0B)),
               ),
               child: Text(
-                _error!,
-                style: const TextStyle(color: Color(0xFFFCA5A5), fontSize: 13),
+                'Ordering from $groupCount hotels • $groupCount separate orders will be placed automatically.',
+                style: const TextStyle(
+                  color: Color(0xFF92400E),
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
             const SizedBox(height: 14),
           ],
 
-          // Delivery Address Section
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: _loadingAddresses
-                  ? const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 20),
-                      child: Center(
-                        child: CircularProgressIndicator(
-                          color: EatsquadColors.amber,
-                        ),
-                      ),
-                    )
-                  : (!_addingDifferent && _selectedAddress != null)
-                      ? _buildSavedAddressSummary(_selectedAddress!)
-                      : _buildAddressEntryForm(),
+          if (_error != null) ...[
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFEE2E2),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: const Color(0xFFFCA5A5)),
+              ),
+              child: Text(
+                _error!,
+                style: const TextStyle(
+                  color: Color(0xFFB91C1C),
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
             ),
+            const SizedBox(height: 14),
+          ],
+
+          // Delivery Address + Always-On Live GPS Section
+          _lightCard(
+            child: _loadingAddresses
+                ? const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 20),
+                    child: Center(
+                      child: CircularProgressIndicator(
+                        color: EatsquadColors.amberDark,
+                      ),
+                    ),
+                  )
+                : (!_addingDifferent && _selectedAddress != null)
+                    ? _buildSavedAddressSummary(_selectedAddress!)
+                    : _buildAddressEntryForm(),
           ),
           const SizedBox(height: 14),
 
           // Contact & Delivery Notes
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Contact & Delivery Notes',
-                    style: TextStyle(
-                      fontSize: 15.5,
-                      fontWeight: FontWeight.w800,
-                      color: Colors.white,
-                    ),
+          _lightCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Contact & Delivery Notes',
+                  style: TextStyle(
+                    fontSize: 15.5,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF111827),
                   ),
-                  const SizedBox(height: 14),
-                  const Text(
-                    'Contact Phone *',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: Color(0xFF9CA3AF),
-                    ),
+                ),
+                const SizedBox(height: 14),
+                const Text(
+                  'Contact Phone *',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFF6B7280),
                   ),
-                  const SizedBox(height: 6),
-                  TextField(
-                    controller: _phoneCtrl,
-                    keyboardType: TextInputType.phone,
-                    style: const TextStyle(color: Colors.white, fontSize: 14),
-                    decoration: const InputDecoration(
-                      hintText: '9876543210',
-                    ),
+                ),
+                const SizedBox(height: 6),
+                TextField(
+                  controller: _phoneCtrl,
+                  keyboardType: TextInputType.phone,
+                  style: const TextStyle(
+                    color: Color(0xFF111827),
+                    fontSize: 14,
                   ),
-                  const SizedBox(height: 14),
-                  const Text(
-                    'Delivery Instructions (Optional)',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: Color(0xFF9CA3AF),
-                    ),
+                  decoration: _lightInputDecoration('9876543210'),
+                ),
+                const SizedBox(height: 14),
+                const Text(
+                  'Delivery Instructions (Optional)',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFF6B7280),
                   ),
-                  const SizedBox(height: 6),
-                  TextField(
-                    controller: _instructionsCtrl,
-                    maxLines: 2,
-                    style: const TextStyle(color: Colors.white, fontSize: 14),
-                    decoration: const InputDecoration(
-                      hintText: 'e.g. Ring bell, call when outside...',
-                    ),
+                ),
+                const SizedBox(height: 6),
+                TextField(
+                  controller: _instructionsCtrl,
+                  maxLines: 2,
+                  style: const TextStyle(
+                    color: Color(0xFF111827),
+                    fontSize: 14,
                   ),
-                ],
-              ),
+                  decoration: _lightInputDecoration(
+                    'e.g. Ring bell, call when outside...',
+                  ),
+                ),
+              ],
             ),
           ),
           const SizedBox(height: 14),
 
           // Payment Method (COD)
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Payment Method',
-                    style: TextStyle(
-                      fontSize: 15.5,
-                      fontWeight: FontWeight.w800,
-                      color: Colors.white,
-                    ),
+          _lightCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Payment Method',
+                  style: TextStyle(
+                    fontSize: 15.5,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF111827),
                   ),
-                  const SizedBox(height: 12),
-                  Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: EatsquadColors.darkElevated,
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: EatsquadColors.border),
-                    ),
-                    child: const Row(
-                      children: [
-                        Icon(
-                          Icons.payments_outlined,
-                          color: EatsquadColors.amber,
-                          size: 22,
-                        ),
-                        SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Cash on Delivery',
-                                style: TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 14,
-                                  color: Colors.white,
-                                ),
-                              ),
-                              SizedBox(height: 2),
-                              Text(
-                                'Pay cash when your order arrives',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: Color(0xFF9CA3AF),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        Icon(
-                          Icons.check_circle_rounded,
-                          color: EatsquadColors.amber,
-                          size: 18,
-                        ),
-                      ],
-                    ),
+                ),
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF9FAFB),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: const Color(0xFFE5E7EB)),
                   ),
-                ],
-              ),
+                  child: const Row(
+                    children: [
+                      Icon(
+                        Icons.payments_outlined,
+                        color: Color(0xFFB45309),
+                        size: 22,
+                      ),
+                      SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Cash on Delivery',
+                              style: TextStyle(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 14,
+                                color: Color(0xFF111827),
+                              ),
+                            ),
+                            SizedBox(height: 2),
+                            Text(
+                              'Pay cash when your order arrives',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: Color(0xFF6B7280),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Icon(
+                        Icons.check_circle_rounded,
+                        color: Color(0xFF16A34A),
+                        size: 20,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildGpsBanner() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          width: double.infinity,
+          height: 44,
+          child: OutlinedButton.icon(
+            onPressed: _fetchingGps
+                ? null
+                : () => _useCurrentGpsLocation(forceFresh: true),
+            style: OutlinedButton.styleFrom(
+              backgroundColor: const Color(0xFFFEF3C7),
+              foregroundColor: const Color(0xFF92400E),
+              side: const BorderSide(color: Color(0xFFF59E0B)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+            icon: _fetchingGps
+                ? const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Color(0xFF92400E),
+                    ),
+                  )
+                : const Icon(Icons.my_location_rounded, size: 18),
+            label: Text(
+              _fetchingGps
+                  ? 'Detecting Current GPS Location...'
+                  : (_gpsMapsUrl != null
+                      ? 'Refresh Current GPS Pin'
+                      : 'Share Current GPS Location'),
+              style: const TextStyle(
+                fontWeight: FontWeight.w700,
+                fontSize: 13.5,
+              ),
+            ),
+          ),
+        ),
+        if (_gpsMapsUrl != null) ...[
+          const SizedBox(height: 8),
+          InkWell(
+            onTap: () => launchUrl(
+              Uri.parse(_gpsMapsUrl!),
+              mode: LaunchMode.externalApplication,
+            ),
+            child: const Row(
+              children: [
+                Icon(
+                  Icons.check_circle_rounded,
+                  size: 15,
+                  color: Color(0xFF16A34A),
+                ),
+                SizedBox(width: 6),
+                Text(
+                  'Live Google Maps pin attached • View Map',
+                  style: TextStyle(
+                    color: Color(0xFF15803D),
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ],
     );
   }
 
@@ -653,13 +805,23 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               style: TextStyle(
                 fontSize: 15.5,
                 fontWeight: FontWeight.w800,
-                color: Colors.white,
+                color: Color(0xFF111827),
               ),
             ),
             TextButton.icon(
               onPressed: _openAddressPickerSheet,
-              icon: const Icon(Icons.swap_horiz_rounded, size: 18),
-              label: const Text('Use Different Address'),
+              icon: const Icon(
+                Icons.swap_horiz_rounded,
+                size: 18,
+                color: Color(0xFFB45309),
+              ),
+              label: const Text(
+                'Change',
+                style: TextStyle(
+                  color: Color(0xFFB45309),
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
             ),
           ],
         ),
@@ -667,18 +829,16 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: EatsquadColors.darkElevated,
+            color: const Color(0xFFF9FAFB),
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(
-              color: EatsquadColors.amber.withValues(alpha: 0.45),
-            ),
+            border: Border.all(color: const Color(0xFFF59E0B)),
           ),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const Icon(
                 Icons.location_on_rounded,
-                color: EatsquadColors.amber,
+                color: Color(0xFFB45309),
                 size: 22,
               ),
               const SizedBox(width: 10),
@@ -689,7 +849,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                     Text(
                       addr.label,
                       style: const TextStyle(
-                        color: Colors.white,
+                        color: Color(0xFF111827),
                         fontWeight: FontWeight.w800,
                         fontSize: 14.5,
                       ),
@@ -698,7 +858,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                     Text(
                       addr.formattedAddress,
                       style: const TextStyle(
-                        color: Color(0xFFD1D5DB),
+                        color: Color(0xFF4B5563),
                         fontSize: 13,
                         height: 1.35,
                       ),
@@ -709,6 +869,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             ],
           ),
         ),
+        const SizedBox(height: 12),
+        _buildGpsBanner(),
       ],
     );
   }
@@ -725,7 +887,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               style: TextStyle(
                 fontSize: 15.5,
                 fontWeight: FontWeight.w800,
-                color: Colors.white,
+                color: Color(0xFF111827),
               ),
             ),
             if (_addresses.isNotEmpty)
@@ -736,76 +898,21 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                     _selectedAddress = _addresses.first;
                   });
                 },
-                child: const Text('Use Saved'),
+                child: const Text(
+                  'Use Saved',
+                  style: TextStyle(
+                    color: Color(0xFFB45309),
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
               ),
           ],
         ),
         const SizedBox(height: 10),
-
-        // Share / Use Current GPS Location from Google Maps
-        SizedBox(
-          width: double.infinity,
-          height: 44,
-          child: OutlinedButton.icon(
-            onPressed: _fetchingGps ? null : _useCurrentGpsLocation,
-            style: OutlinedButton.styleFrom(
-              backgroundColor: const Color(0xFF1E2430),
-              foregroundColor: EatsquadColors.amber,
-              side: BorderSide(
-                color: EatsquadColors.amber.withValues(alpha: 0.55),
-              ),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-            ),
-            icon: _fetchingGps
-                ? const SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: EatsquadColors.amber,
-                    ),
-                  )
-                : const Icon(Icons.my_location_rounded, size: 18),
-            label: Text(
-              _fetchingGps
-                  ? 'Detecting Current Location...'
-                  : 'Use Current GPS Location',
-              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5),
-            ),
-          ),
-        ),
-        if (_gpsMapsUrl != null) ...[
-          const SizedBox(height: 8),
-          InkWell(
-            onTap: () => launchUrl(
-              Uri.parse(_gpsMapsUrl!),
-              mode: LaunchMode.externalApplication,
-            ),
-            child: const Row(
-              children: [
-                Icon(
-                  Icons.location_on_outlined,
-                  size: 14,
-                  color: Color(0xFF9CA3AF),
-                ),
-                SizedBox(width: 5),
-                Text(
-                  'Location pin attached • View on Google Maps',
-                  style: TextStyle(
-                    color: Color(0xFF9CA3AF),
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
+        _buildGpsBanner(),
         const SizedBox(height: 16),
 
-        // Segmented Address Label Pills (no Material checkmark)
+        // Segmented Address Label Pills
         Row(
           children: ['Home', 'Work', 'Other'].map((label) {
             final selected = _addrLabel == label;
@@ -820,19 +927,21 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
                       color: selected
-                          ? EatsquadColors.amber.withValues(alpha: 0.14)
-                          : EatsquadColors.darkElevated,
+                          ? const Color(0xFFFEF3C7)
+                          : const Color(0xFFF9FAFB),
                       borderRadius: BorderRadius.circular(10),
                       border: Border.all(
                         color: selected
-                            ? EatsquadColors.amber
-                            : EatsquadColors.border,
+                            ? const Color(0xFFF59E0B)
+                            : const Color(0xFFE5E7EB),
                       ),
                     ),
                     child: Text(
                       label,
                       style: TextStyle(
-                        color: selected ? EatsquadColors.amber : Colors.white,
+                        color: selected
+                            ? const Color(0xFF92400E)
+                            : const Color(0xFF374151),
                         fontWeight: FontWeight.w700,
                         fontSize: 13,
                       ),
@@ -850,17 +959,15 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           style: TextStyle(
             fontSize: 12,
             fontWeight: FontWeight.w600,
-            color: Color(0xFF9CA3AF),
+            color: Color(0xFF6B7280),
           ),
         ),
         const SizedBox(height: 6),
         TextField(
           controller: _addrLineCtrl,
           maxLines: 2,
-          style: const TextStyle(color: Colors.white, fontSize: 14),
-          decoration: const InputDecoration(
-            hintText: 'e.g. 42 Avinashi Road, Tiruppur',
-          ),
+          style: const TextStyle(color: Color(0xFF111827), fontSize: 14),
+          decoration: _lightInputDecoration('e.g. 42 Avinashi Road, Tiruppur'),
         ),
         const SizedBox(height: 14),
         const Text(
@@ -868,16 +975,14 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           style: TextStyle(
             fontSize: 12,
             fontWeight: FontWeight.w600,
-            color: Color(0xFF9CA3AF),
+            color: Color(0xFF6B7280),
           ),
         ),
         const SizedBox(height: 6),
         TextField(
           controller: _landmarkCtrl,
-          style: const TextStyle(color: Colors.white, fontSize: 14),
-          decoration: const InputDecoration(
-            hintText: 'e.g. Near Pushpa Stop',
-          ),
+          style: const TextStyle(color: Color(0xFF111827), fontSize: 14),
+          decoration: _lightInputDecoration('e.g. Near Pushpa Stop'),
         ),
         const SizedBox(height: 12),
         InkWell(
@@ -893,13 +998,17 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                       : Icons.check_box_outline_blank_rounded,
                   size: 20,
                   color: _saveForFuture
-                      ? EatsquadColors.amber
+                      ? const Color(0xFFB45309)
                       : const Color(0xFF9CA3AF),
                 ),
                 const SizedBox(width: 10),
                 const Text(
                   'Save this address for future orders',
-                  style: TextStyle(color: Color(0xFFD1D5DB), fontSize: 13),
+                  style: TextStyle(
+                    color: Color(0xFF374151),
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ],
             ),
