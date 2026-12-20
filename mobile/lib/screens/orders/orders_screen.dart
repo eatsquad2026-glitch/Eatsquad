@@ -5,6 +5,21 @@ import '../../theme/app_theme.dart';
 import '../../widgets/common_widgets.dart';
 import 'order_detail_screen.dart';
 
+class _OrderGroup {
+  final String key;
+  final String? groupCode;
+  final List<OrderModel> orders;
+
+  _OrderGroup({
+    required this.key,
+    required this.groupCode,
+    required this.orders,
+  });
+
+  bool get isActive => orders.any((o) => o.isActive);
+  int get grandTotal => orders.fold(0, (sum, o) => sum + o.totalAmount);
+}
+
 class OrdersScreen extends StatefulWidget {
   final ApiClient api;
   final PlatformSettingsModel settings;
@@ -68,6 +83,36 @@ class OrdersScreenState extends State<OrdersScreen> {
     loadOrders();
   }
 
+  List<_OrderGroup> _groupOrders(List<OrderModel> source) {
+    final groups = <_OrderGroup>[];
+    final byCode = <String, _OrderGroup>{};
+
+    for (final order in source) {
+      final code = order.groupCode;
+      if (code != null && code.isNotEmpty) {
+        final existing = byCode[code];
+        if (existing != null) {
+          existing.orders.add(order);
+        } else {
+          final entry = _OrderGroup(
+            key: code,
+            groupCode: code,
+            orders: [order],
+          );
+          byCode[code] = entry;
+          groups.add(entry);
+        }
+      } else {
+        groups.add(_OrderGroup(
+          key: order.id,
+          groupCode: null,
+          orders: [order],
+        ));
+      }
+    }
+    return groups;
+  }
+
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -107,19 +152,19 @@ class OrdersScreenState extends State<OrdersScreen> {
     }
 
     if (_orders.isEmpty) {
-      return Center(
+      return const Center(
         child: Padding(
-          padding: const EdgeInsets.all(24),
+          padding: EdgeInsets.all(24),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(
+              Icon(
                 Icons.receipt_long_outlined,
                 size: 60,
                 color: Color(0xFF9CA3AF),
               ),
-              const SizedBox(height: 16),
-              const Text(
+              SizedBox(height: 16),
+              Text(
                 'No orders yet',
                 style: TextStyle(
                   fontSize: 19,
@@ -127,8 +172,8 @@ class OrdersScreenState extends State<OrdersScreen> {
                   color: Color(0xFF111827),
                 ),
               ),
-              const SizedBox(height: 6),
-              const Text(
+              SizedBox(height: 6),
+              Text(
                 'Your active and past food orders will appear here.',
                 textAlign: TextAlign.center,
                 style: TextStyle(
@@ -142,8 +187,9 @@ class OrdersScreenState extends State<OrdersScreen> {
       );
     }
 
-    final activeOrders = _orders.where((o) => o.isActive).toList();
-    final pastOrders = _orders.where((o) => !o.isActive).toList();
+    final grouped = _groupOrders(_orders);
+    final activeGroups = grouped.where((g) => g.isActive).toList();
+    final pastGroups = grouped.where((g) => !g.isActive).toList();
 
     return RefreshIndicator(
       color: const Color(0xFFB45309),
@@ -152,7 +198,7 @@ class OrdersScreenState extends State<OrdersScreen> {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
         children: [
-          if (activeOrders.isNotEmpty) ...[
+          if (activeGroups.isNotEmpty) ...[
             const Text(
               'ACTIVE ORDERS',
               style: TextStyle(
@@ -163,10 +209,10 @@ class OrdersScreenState extends State<OrdersScreen> {
               ),
             ),
             const SizedBox(height: 10),
-            ...activeOrders.map(_buildOrderCard),
+            ...activeGroups.map(_buildGroupCard),
             const SizedBox(height: 18),
           ],
-          if (pastOrders.isNotEmpty) ...[
+          if (pastGroups.isNotEmpty) ...[
             const Text(
               'ORDER HISTORY',
               style: TextStyle(
@@ -177,9 +223,234 @@ class OrdersScreenState extends State<OrdersScreen> {
               ),
             ),
             const SizedBox(height: 10),
-            ...pastOrders.map(_buildOrderCard),
+            ...pastGroups.map(_buildGroupCard),
           ],
         ],
+      ),
+    );
+  }
+
+  Widget _buildGroupCard(_OrderGroup group) {
+    if (group.orders.length == 1) {
+      return _buildOrderCard(group.orders.first);
+    }
+
+    final first = group.orders.first;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: const Color(0xFFF59E0B).withValues(alpha: 0.6)),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x0D000000),
+              blurRadius: 10,
+              offset: Offset(0, 3),
+            ),
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFEF3C7),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    group.groupCode ?? 'Combined',
+                    style: const TextStyle(
+                      color: Color(0xFF92400E),
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  '${group.orders.length} Hotels Combined',
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF374151),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            for (int i = 0; i < group.orders.length; i++) ...[
+              if (i > 0) const SizedBox(height: 10),
+              _buildNestedHotelRow(group.orders[i]),
+            ],
+            const Divider(height: 22, color: Color(0xFFE5E7EB)),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  'Total ₹${group.grandTotal} • ${first.paymentMethod}',
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 15.5,
+                    color: Color(0xFF111827),
+                  ),
+                ),
+                const Text(
+                  'Tap hotel for details',
+                  style: TextStyle(
+                    color: Color(0xFF6B7280),
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildNestedHotelRow(OrderModel order) {
+    final previewItems = order.items.take(2).toList();
+    final remainingCount = order.items.length - previewItems.length;
+
+    return Material(
+      color: const Color(0xFFF9FAFB),
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: () => _openDetail(order),
+        child: Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: const Color(0xFFE5E7EB)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 42,
+                    height: 42,
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: const Color(0xFFE5E7EB)),
+                    ),
+                    padding: const EdgeInsets.all(4),
+                    clipBehavior: Clip.antiAlias,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(7),
+                      child: (order.branchImageUrl != null &&
+                              order.branchImageUrl!.trim().isNotEmpty)
+                          ? Image.network(
+                              optimizeImageUrl(
+                                order.branchImageUrl!,
+                                maxWidth: 120,
+                              ),
+                              cacheWidth: 120,
+                              gaplessPlayback: true,
+                              fit: BoxFit.contain,
+                              errorBuilder: (_, _, _) => Image.asset(
+                                'assets/home/hero_biryani.jpg',
+                                cacheWidth: 120,
+                                fit: BoxFit.cover,
+                              ),
+                            )
+                          : Image.asset(
+                              'assets/home/hero_biryani.jpg',
+                              cacheWidth: 120,
+                              fit: BoxFit.cover,
+                            ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          order.branchName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w800,
+                            color: Color(0xFF111827),
+                          ),
+                        ),
+                        Text(
+                          '${order.orderCode} • ₹${order.totalAmount}',
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFF6B7280),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  OrderStatusPill(status: order.status),
+                ],
+              ),
+              const SizedBox(height: 8),
+              ...previewItems.map(
+                (item) => Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Row(
+                    children: [
+                      NetworkThumb(
+                        url: item.imageUrl,
+                        width: 34,
+                        height: 34,
+                        borderRadius: 8,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          '${item.itemName} × ${item.quantity}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFF374151),
+                          ),
+                        ),
+                      ),
+                      Text(
+                        '₹${item.lineTotal}',
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF111827),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              if (remainingCount > 0)
+                Text(
+                  '+ $remainingCount more ${remainingCount == 1 ? 'item' : 'items'}',
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFF6B7280),
+                  ),
+                ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -231,15 +502,22 @@ class OrdersScreenState extends State<OrdersScreen> {
                         child: (order.branchImageUrl != null &&
                                 order.branchImageUrl!.trim().isNotEmpty)
                             ? Image.network(
-                                order.branchImageUrl!,
+                                optimizeImageUrl(
+                                  order.branchImageUrl!,
+                                  maxWidth: 160,
+                                ),
+                                cacheWidth: 160,
+                                gaplessPlayback: true,
                                 fit: BoxFit.contain,
                                 errorBuilder: (_, _, _) => Image.asset(
                                   'assets/home/hero_biryani.jpg',
+                                  cacheWidth: 160,
                                   fit: BoxFit.cover,
                                 ),
                               )
                             : Image.asset(
                                 'assets/home/hero_biryani.jpg',
+                                cacheWidth: 160,
                                 fit: BoxFit.cover,
                               ),
                       ),
@@ -332,7 +610,7 @@ class OrdersScreenState extends State<OrdersScreen> {
 
                 const Divider(height: 16, color: Color(0xFFE5E7EB)),
 
-                // Footer: Total + Track / View Details
+                // Footer: Total + View Details
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
@@ -344,18 +622,18 @@ class OrdersScreenState extends State<OrdersScreen> {
                         color: Color(0xFF111827),
                       ),
                     ),
-                    Row(
+                    const Row(
                       children: [
                         Text(
-                          order.isActive ? 'Track Order' : 'View Details',
-                          style: const TextStyle(
+                          'View Details',
+                          style: TextStyle(
                             color: Color(0xFFB45309),
                             fontWeight: FontWeight.w700,
                             fontSize: 13.5,
                           ),
                         ),
-                        const SizedBox(width: 4),
-                        const Icon(
+                        SizedBox(width: 4),
+                        Icon(
                           Icons.arrow_forward_rounded,
                           size: 16,
                           color: Color(0xFFB45309),

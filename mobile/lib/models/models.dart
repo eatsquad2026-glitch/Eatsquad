@@ -282,6 +282,7 @@ class OrderItemModel {
 class OrderModel {
   final String id;
   final String orderCode;
+  final String? groupCode;
   final String branchId;
   final String branchName;
   final String? branchImageUrl;
@@ -304,6 +305,7 @@ class OrderModel {
   const OrderModel({
     required this.id,
     required this.orderCode,
+    this.groupCode,
     required this.branchId,
     required this.branchName,
     this.branchImageUrl,
@@ -336,6 +338,7 @@ class OrderModel {
     return OrderModel(
       id: json['id'] as String,
       orderCode: (json['orderCode'] as String?) ?? '',
+      groupCode: json['groupCode'] as String?,
       branchId: (json['branchId'] as String?) ?? (branch?['id'] as String? ?? ''),
       branchName: (branch?['name'] as String?) ?? 'Restaurant',
       branchImageUrl: branch?['imageUrl'] as String?,

@@ -157,16 +157,23 @@ class CartScreen extends StatelessWidget {
                                                   .trim()
                                                   .isNotEmpty)
                                           ? Image.network(
-                                              group.branch.imageUrl!,
+                                              optimizeImageUrl(
+                                                group.branch.imageUrl!,
+                                                maxWidth: 160,
+                                              ),
+                                              cacheWidth: 160,
+                                              gaplessPlayback: true,
                                               fit: BoxFit.contain,
                                               errorBuilder: (_, _, _) =>
                                                   Image.asset(
                                                 'assets/home/hero_biryani.jpg',
+                                                cacheWidth: 160,
                                                 fit: BoxFit.cover,
                                               ),
                                             )
                                           : Image.asset(
                                               'assets/home/hero_biryani.jpg',
+                                              cacheWidth: 160,
                                               fit: BoxFit.cover,
                                             ),
                                     ),

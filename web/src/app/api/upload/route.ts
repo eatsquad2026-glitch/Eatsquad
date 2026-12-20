@@ -58,7 +58,10 @@ export async function POST(req: NextRequest) {
     }
 
     const result = (await res.json()) as { secure_url: string; public_id: string };
-    return ok({ url: result.secure_url, publicId: result.public_id });
+    const optimizedUrl = result.secure_url.includes('/upload/')
+      ? result.secure_url.replace('/upload/', '/upload/f_auto,q_auto:eco,w_640,c_limit/')
+      : result.secure_url;
+    return ok({ url: optimizedUrl, publicId: result.public_id });
   } catch (err) {
     return handleApiError(err);
   }

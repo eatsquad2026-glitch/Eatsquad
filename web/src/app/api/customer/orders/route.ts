@@ -193,6 +193,8 @@ export async function POST(req: NextRequest) {
 
     const createdOrders = await prisma.$transaction(
       async (tx) => {
+        const isMulti = preparedOrders.length > 1;
+        let sharedGroupCode: string | null = null;
         const results = [];
         for (const item of preparedOrders) {
           const createdOrder = await tx.order.create({
@@ -215,9 +217,15 @@ export async function POST(req: NextRequest) {
           });
 
           const finalCode = formatOrderCode(createdOrder.orderNumber);
+          if (isMulti && !sharedGroupCode) {
+            sharedGroupCode = `GRP-${1000 + createdOrder.orderNumber}`;
+          }
           const updated = await tx.order.update({
             where: { id: createdOrder.id },
-            data: { orderCode: finalCode },
+            data: {
+              orderCode: finalCode,
+              ...(sharedGroupCode ? { groupCode: sharedGroupCode } : {}),
+            },
             include: {
               branch: { select: { id: true, name: true, phone: true, imageUrl: true } },
               city: { select: { id: true, name: true } },

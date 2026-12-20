@@ -49,33 +49,49 @@ export default function MainAdminDashboard() {
         <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
           <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs sm:p-5">
             <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Orders</div>
-            <div className="mt-2 text-2xl font-extrabold text-slate-900 sm:text-3xl">
-              {data?.stats.orders ?? '—'}
-            </div>
+            {data ? (
+              <div className="mt-2 text-2xl font-extrabold text-slate-900 sm:text-3xl">
+                {data.stats.orders}
+              </div>
+            ) : (
+              <div className="mt-3 h-8 w-16 animate-pulse rounded-md bg-slate-200" />
+            )}
           </div>
           <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs sm:p-5">
             <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
               Active Branches
             </div>
-            <div className="mt-2 text-2xl font-extrabold text-slate-900 sm:text-3xl">
-              {data?.stats.branches ?? '—'}
-            </div>
+            {data ? (
+              <div className="mt-2 text-2xl font-extrabold text-slate-900 sm:text-3xl">
+                {data.stats.branches}
+              </div>
+            ) : (
+              <div className="mt-3 h-8 w-16 animate-pulse rounded-md bg-slate-200" />
+            )}
           </div>
           <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs sm:p-5">
             <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
               Customers
             </div>
-            <div className="mt-2 text-2xl font-extrabold text-slate-900 sm:text-3xl">
-              {data?.stats.customers ?? '—'}
-            </div>
+            {data ? (
+              <div className="mt-2 text-2xl font-extrabold text-slate-900 sm:text-3xl">
+                {data.stats.customers}
+              </div>
+            ) : (
+              <div className="mt-3 h-8 w-16 animate-pulse rounded-md bg-slate-200" />
+            )}
           </div>
           <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs sm:p-5">
             <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
               Delivered Sales
             </div>
-            <div className="mt-2 truncate text-2xl font-extrabold text-emerald-700 sm:text-3xl">
-              ₹{(data?.stats.totalSales ?? 0).toLocaleString('en-IN')}
-            </div>
+            {data ? (
+              <div className="mt-2 truncate text-2xl font-extrabold text-emerald-700 sm:text-3xl">
+                ₹{data.stats.totalSales.toLocaleString('en-IN')}
+              </div>
+            ) : (
+              <div className="mt-3 h-8 w-24 animate-pulse rounded-md bg-slate-200" />
+            )}
           </div>
         </div>
 
@@ -91,6 +107,19 @@ export default function MainAdminDashboard() {
 
             {/* Mobile Cards (< sm) */}
             <div className="divide-y divide-slate-100 sm:hidden">
+              {!data &&
+                Array.from({ length: 4 }).map((_, idx) => (
+                  <div key={idx} className="flex animate-pulse items-center justify-between gap-3 p-4">
+                    <div className="space-y-1.5">
+                      <div className="h-4 w-20 rounded bg-slate-200" />
+                      <div className="h-3 w-36 rounded bg-slate-100" />
+                    </div>
+                    <div className="flex flex-col items-end gap-1.5">
+                      <div className="h-4 w-12 rounded bg-slate-200" />
+                      <div className="h-5 w-16 rounded-full bg-slate-100" />
+                    </div>
+                  </div>
+                ))}
               {data?.recentOrders.map((o) => (
                 <div key={o.id} className="flex items-center justify-between gap-3 p-4">
                   <div className="min-w-0">
@@ -123,6 +152,16 @@ export default function MainAdminDashboard() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
+                  {!data &&
+                    Array.from({ length: 4 }).map((_, idx) => (
+                      <tr key={idx} className="animate-pulse">
+                        <td className="py-3 pr-3 pl-5"><div className="h-4 w-20 rounded bg-slate-200" /></td>
+                        <td className="px-3 py-3"><div className="h-4 w-28 rounded bg-slate-100" /></td>
+                        <td className="px-3 py-3"><div className="h-4 w-24 rounded bg-slate-100" /></td>
+                        <td className="px-3 py-3"><div className="ml-auto h-4 w-12 rounded bg-slate-200" /></td>
+                        <td className="py-3 pr-5 pl-3"><div className="ml-auto h-5 w-16 rounded-full bg-slate-100" /></td>
+                      </tr>
+                    ))}
                   {data?.recentOrders.map((o) => (
                     <tr key={o.id} className="hover:bg-slate-50/70">
                       <td className="py-3 pr-3 pl-5 font-semibold text-slate-900">{o.orderCode}</td>
@@ -152,6 +191,19 @@ export default function MainAdminDashboard() {
           <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-2xs">
             <h2 className="mb-4 text-base font-bold text-slate-900">Branch Sales Overview</h2>
             <div className="space-y-3">
+              {!data &&
+                Array.from({ length: 4 }).map((_, idx) => (
+                  <div
+                    key={idx}
+                    className="flex animate-pulse items-center justify-between gap-2 rounded-xl bg-slate-50 px-3.5 py-3"
+                  >
+                    <div className="space-y-1.5">
+                      <div className="h-4 w-28 rounded bg-slate-200" />
+                      <div className="h-3 w-16 rounded bg-slate-100" />
+                    </div>
+                    <div className="h-4 w-14 rounded bg-slate-200" />
+                  </div>
+                ))}
               {data?.branchOverview.map((b) => (
                 <div
                   key={b.branchId}

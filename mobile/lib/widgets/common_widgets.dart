@@ -32,6 +32,18 @@ class VegNonVegIndicator extends StatelessWidget {
   }
 }
 
+String optimizeImageUrl(String url, {int maxWidth = 360}) {
+  if (url.contains('res.cloudinary.com') &&
+      url.contains('/upload/') &&
+      !url.contains('/upload/f_auto')) {
+    return url.replaceFirst(
+      '/upload/',
+      '/upload/f_auto,q_auto:eco,w_$maxWidth,c_limit/',
+    );
+  }
+  return url;
+}
+
 class NetworkThumb extends StatelessWidget {
   final String? url;
   final double width;
@@ -55,12 +67,15 @@ class NetworkThumb extends StatelessWidget {
         url!.contains('default_image.png')) {
       return _fallback();
     }
+    final decodeW = (width * 2).round().clamp(96, 480);
     return ClipRRect(
       borderRadius: BorderRadius.circular(borderRadius),
       child: Image.network(
-        url!,
+        optimizeImageUrl(url!, maxWidth: decodeW),
         width: width,
         height: height,
+        cacheWidth: decodeW,
+        gaplessPlayback: true,
         fit: BoxFit.cover,
         errorBuilder: (_, _, _) => _fallback(),
       ),

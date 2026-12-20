@@ -4,6 +4,7 @@ import '../../services/api_client.dart';
 import '../../state/auth_store.dart';
 import '../../state/cart_store.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/common_widgets.dart';
 import 'branch_menu_screen.dart';
 
 enum _RestaurantFilter { all, open, nearby }
@@ -372,8 +373,9 @@ class _HomeScreenState extends State<HomeScreen> {
                                   child: ClipOval(
                                     child: Image.asset(
                                       cat.asset,
+                                      cacheWidth: 160,
                                       fit: BoxFit.cover,
-                                      filterQuality: FilterQuality.high,
+                                      filterQuality: FilterQuality.medium,
                                     ),
                                   ),
                                 ),
@@ -633,16 +635,20 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: (branch.imageUrl != null &&
                         branch.imageUrl!.trim().isNotEmpty)
                     ? Image.network(
-                        branch.imageUrl!,
+                        optimizeImageUrl(branch.imageUrl!, maxWidth: 320),
+                        cacheWidth: 320,
+                        gaplessPlayback: true,
                         fit: BoxFit.contain,
-                        filterQuality: FilterQuality.high,
+                        filterQuality: FilterQuality.medium,
                         errorBuilder: (_, _, _) => Image.asset(
                           'assets/home/hero_biryani.jpg',
+                          cacheWidth: 320,
                           fit: BoxFit.cover,
                         ),
                       )
                     : Image.asset(
                         'assets/home/hero_biryani.jpg',
+                        cacheWidth: 320,
                         fit: BoxFit.cover,
                       ),
               ),

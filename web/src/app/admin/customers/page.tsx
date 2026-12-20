@@ -33,6 +33,7 @@ interface CustomerDetail {
 
 export default function MainAdminCustomersPage() {
   const [customers, setCustomers] = useState<CustomerRow[]>([]);
+  const [loading, setLoading] = useState(true);
   const [selectedCustomer, setSelectedCustomer] = useState<CustomerDetail | null>(null);
 
   const loadCustomers = async () => {
@@ -46,7 +47,10 @@ export default function MainAdminCustomersPage() {
       .then((res) => {
         if (active) setCustomers(res.customers);
       })
-      .catch(console.error);
+      .catch(console.error)
+      .finally(() => {
+        if (active) setLoading(false);
+      });
     return () => {
       active = false;
     };
@@ -77,7 +81,27 @@ export default function MainAdminCustomersPage() {
         <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xs">
           {/* Mobile Cards (< md) */}
           <div className="divide-y divide-slate-100 md:hidden">
-            {customers.map((c) => (
+            {loading &&
+              Array.from({ length: 4 }).map((_, idx) => (
+                <div key={idx} className="animate-pulse space-y-3 p-4">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="space-y-1.5">
+                      <div className="h-4 w-32 rounded bg-slate-200" />
+                      <div className="h-3 w-44 rounded bg-slate-100" />
+                    </div>
+                    <div className="h-5 w-16 rounded-full bg-slate-100" />
+                  </div>
+                  <div className="flex items-center justify-between pt-1">
+                    <div className="h-3 w-16 rounded bg-slate-100" />
+                    <div className="flex gap-1.5">
+                      <div className="h-7 w-24 rounded-lg bg-slate-100" />
+                      <div className="h-7 w-20 rounded-lg bg-slate-100" />
+                    </div>
+                  </div>
+                </div>
+              ))}
+            {!loading &&
+              customers.map((c) => (
               <div key={c.id} className="space-y-3 p-4">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
@@ -116,7 +140,7 @@ export default function MainAdminCustomersPage() {
                 </div>
               </div>
             ))}
-            {customers.length === 0 && (
+            {!loading && customers.length === 0 && (
               <div className="py-10 text-center px-4">
                 <Users className="mx-auto h-8 w-8 text-slate-300" />
                 <div className="mt-2 text-sm font-semibold text-slate-700">
@@ -140,7 +164,19 @@ export default function MainAdminCustomersPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {customers.map((c) => (
+                {loading &&
+                  Array.from({ length: 5 }).map((_, idx) => (
+                    <tr key={idx} className="animate-pulse">
+                      <td className="py-3.5 pr-4 pl-5"><div className="h-4 w-28 rounded bg-slate-200" /></td>
+                      <td className="px-4 py-3.5"><div className="h-4 w-44 rounded bg-slate-100" /></td>
+                      <td className="px-4 py-3.5"><div className="h-4 w-24 rounded bg-slate-100" /></td>
+                      <td className="px-4 py-3.5"><div className="mx-auto h-4 w-8 rounded bg-slate-100" /></td>
+                      <td className="px-4 py-3.5"><div className="mx-auto h-5 w-16 rounded-full bg-slate-100" /></td>
+                      <td className="py-3.5 pr-5 pl-4"><div className="ml-auto h-7 w-40 rounded-lg bg-slate-100" /></td>
+                    </tr>
+                  ))}
+                {!loading &&
+                  customers.map((c) => (
                   <tr key={c.id} className="hover:bg-slate-50/70">
                     <td className="py-3.5 pr-4 pl-5 font-semibold text-slate-900">{c.name}</td>
                     <td className="px-4 py-3.5 text-slate-600">{c.email}</td>
@@ -175,7 +211,7 @@ export default function MainAdminCustomersPage() {
                     </td>
                   </tr>
                 ))}
-                {customers.length === 0 && (
+                {!loading && customers.length === 0 && (
                   <tr>
                     <td colSpan={6} className="py-10 text-center text-slate-400">
                       No registered customers yet.

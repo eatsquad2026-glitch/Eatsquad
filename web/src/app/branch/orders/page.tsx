@@ -1,9 +1,9 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { MessageCircle } from 'lucide-react';
+import { Check, Copy, MessageCircle } from 'lucide-react';
 import { StatusBadge } from '@/components/StatusBadge';
-import { apiFetch, formatWhatsAppShareUrl } from '@/lib/client-api';
+import { apiFetch, formatWhatsAppMessage, formatWhatsAppShareUrl } from '@/lib/client-api';
 
 interface BranchOrder {
   id: string;
@@ -24,6 +24,19 @@ export default function BranchOrdersPage() {
   const [orders, setOrders] = useState<BranchOrder[]>([]);
   const [statusFilter, setStatusFilter] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  const handleCopyMessage = async (orderId: string, message: string) => {
+    try {
+      await navigator.clipboard.writeText(message);
+      setCopiedId(orderId);
+      setTimeout(() => {
+        setCopiedId((current) => (current === orderId ? null : current));
+      }, 2000);
+    } catch {
+      setError('Could not copy message to clipboard.');
+    }
+  };
 
   const loadOrders = useCallback(async () => {
     const query = statusFilter ? `?status=${statusFilter}` : '';
@@ -93,7 +106,7 @@ export default function BranchOrdersPage() {
 
         <div className="space-y-3">
           {orders.map((order) => {
-            const waUrl = formatWhatsAppShareUrl({
+            const waPayload = {
               orderCode: order.orderCode,
               branchName: order.branch.name,
               customerName: order.customer.name,
@@ -102,7 +115,10 @@ export default function BranchOrdersPage() {
               deliveryInstructions: order.deliveryInstructions,
               totalAmount: order.totalAmount,
               items: order.items,
-            });
+            };
+            const waMessage = formatWhatsAppMessage(waPayload);
+            const waUrl = formatWhatsAppShareUrl(waPayload);
+            const isCopied = copiedId === order.id;
 
             return (
               <div key={order.id} className="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs sm:p-5">
@@ -203,15 +219,38 @@ export default function BranchOrdersPage() {
                       </button>
                     )}
 
-                  <a
-                    href={waUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-[#25D366] px-3.5 py-2 text-xs font-bold text-white sm:ml-auto sm:w-auto sm:py-1.5"
-                  >
-                    <MessageCircle className="h-3.5 w-3.5" />
-                    Share on WhatsApp
-                  </a>
+                  <div className="flex w-full flex-col gap-2 sm:ml-auto sm:w-auto sm:flex-row sm:items-center">
+                    <button
+                      type="button"
+                      onClick={() => handleCopyMessage(order.id, waMessage)}
+                      className={`inline-flex w-full items-center justify-center gap-1.5 rounded-lg border px-3.5 py-2 text-xs font-semibold transition sm:w-auto sm:py-1.5 ${
+                        isCopied
+                          ? 'border-emerald-300 bg-emerald-50 text-emerald-700'
+                          : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+                      }`}
+                    >
+                      {isCopied ? (
+                        <>
+                          <Check className="h-3.5 w-3.5" />
+                          Copied!
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="h-3.5 w-3.5" />
+                          Copy Message
+                        </>
+                      )}
+                    </button>
+                    <a
+                      href={waUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-[#25D366] px-3.5 py-2 text-xs font-bold text-white hover:opacity-90 sm:w-auto sm:py-1.5"
+                    >
+                      <MessageCircle className="h-3.5 w-3.5" />
+                      Share on WhatsApp
+                    </a>
+                  </div>
                 </div>
               </div>
             );

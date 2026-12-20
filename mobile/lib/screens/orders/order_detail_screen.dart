@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../models/models.dart';
@@ -24,63 +23,12 @@ class OrderDetailScreen extends StatefulWidget {
 
 class _OrderDetailScreenState extends State<OrderDetailScreen> {
   late OrderModel _order;
-  Timer? _pollTimer;
   bool _cancelling = false;
-
-  static const List<(String key, String title, String subtitle)> _stages = [
-    (
-      'PLACED',
-      'Order placed',
-      'Waiting for restaurant branch to confirm your order',
-    ),
-    (
-      'CONFIRMED',
-      'Order confirmed',
-      'Restaurant has accepted your order',
-    ),
-    (
-      'PREPARING',
-      'Preparing food',
-      'Kitchen is freshly preparing your items',
-    ),
-    (
-      'READY_FOR_DELIVERY',
-      'Ready for delivery',
-      'Your food is packed and ready for dispatch',
-    ),
-    (
-      'OUT_FOR_DELIVERY',
-      'Out for delivery',
-      'On the way to your delivery address',
-    ),
-    (
-      'DELIVERED',
-      'Delivered',
-      'Order delivered — enjoy your meal!',
-    ),
-  ];
 
   @override
   void initState() {
     super.initState();
     _order = widget.initialOrder;
-    _startPollingIfActive();
-  }
-
-  @override
-  void dispose() {
-    _pollTimer?.cancel();
-    super.dispose();
-  }
-
-  void _startPollingIfActive() {
-    _pollTimer?.cancel();
-    if (_order.isActive) {
-      _pollTimer = Timer.periodic(
-        const Duration(seconds: 10),
-        (_) => _refreshOrder(),
-      );
-    }
   }
 
   Future<void> _refreshOrder() async {
@@ -91,11 +39,8 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
       );
       if (!mounted) return;
       setState(() => _order = updated);
-      if (!updated.isActive) {
-        _pollTimer?.cancel();
-      }
     } catch (_) {
-      // Keep last known order state on transient polling failure
+      // Keep last known order state on transient refresh failure
     }
   }
 
@@ -103,18 +48,31 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Cancel Order?'),
+        backgroundColor: Colors.white,
+        title: const Text(
+          'Cancel Order?',
+          style: TextStyle(
+            color: Color(0xFF111827),
+            fontWeight: FontWeight.w800,
+          ),
+        ),
         content: Text(
           'Are you sure you want to cancel order ${_order.orderCode}?',
+          style: const TextStyle(color: Color(0xFF4B5563)),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('No'),
+            child: const Text(
+              'No',
+              style: TextStyle(color: Color(0xFF6B7280)),
+            ),
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            style: TextButton.styleFrom(foregroundColor: EatsquadColors.nonVeg),
+            style: TextButton.styleFrom(
+              foregroundColor: const Color(0xFFDC2626),
+            ),
             child: const Text('Yes, Cancel'),
           ),
         ],
@@ -169,287 +127,240 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     }
   }
 
-  int get _currentStageIndex {
-    for (int i = 0; i < _stages.length; i++) {
-      if (_stages[i].$1 == _order.status) return i;
-    }
-    return -1;
+  Widget _lightCard({required Widget child}) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: const Color(0xFFE5E7EB)),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x0A000000),
+            blurRadius: 10,
+            offset: Offset(0, 3),
+          ),
+        ],
+      ),
+      child: child,
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final stageIdx = _currentStageIndex;
     final isTerminalCancelled =
         _order.status == 'CANCELLED' || _order.status == 'REJECTED';
 
     return Scaffold(
-      appBar: AppBar(title: Text('Order ${_order.orderCode}')),
+      backgroundColor: const Color(0xFFF4F5F7),
+      appBar: AppBar(
+        backgroundColor: Colors.white,
+        foregroundColor: const Color(0xFF111827),
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(1),
+          child: Divider(height: 1, thickness: 1, color: Color(0xFFE5E7EB)),
+        ),
+        title: Text(
+          'Order ${_order.orderCode}',
+          style: const TextStyle(
+            color: Color(0xFF111827),
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+      ),
       body: RefreshIndicator(
-        color: EatsquadColors.amberDark,
+        color: const Color(0xFFB45309),
+        backgroundColor: Colors.white,
         onRefresh: _refreshOrder,
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            // Status Timeline Card
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Expanded(
-                          child: Text(
-                            _order.branchName,
-                            style: const TextStyle(
-                              fontSize: 17,
-                              fontWeight: FontWeight.w800,
-                            ),
+            // Order Summary Header Card (no live tracking timeline)
+            _lightCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          _order.branchName,
+                          style: const TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.w800,
+                            color: Color(0xFF111827),
                           ),
                         ),
-                        OrderStatusPill(status: _order.status),
-                      ],
+                      ),
+                      const SizedBox(width: 8),
+                      OrderStatusPill(status: _order.status),
+                    ],
+                  ),
+                  if (isTerminalCancelled) ...[
+                    const SizedBox(height: 12),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFEE2E2),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: const Color(0xFFFCA5A5)),
+                      ),
+                      child: Text(
+                        _order.status == 'REJECTED'
+                            ? 'Order Rejected${_order.rejectReason != null ? ': ${_order.rejectReason}' : ''}'
+                            : 'Order Cancelled${_order.cancelReason != null ? ': ${_order.cancelReason}' : ''}',
+                        style: const TextStyle(
+                          color: Color(0xFFB91C1C),
+                          fontWeight: FontWeight.w700,
+                          fontSize: 13.5,
+                        ),
+                      ),
                     ),
-                    const SizedBox(height: 16),
-                    if (isTerminalCancelled)
-                      Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF1F1215),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: const Color(0xFFEF4444)
-                                .withValues(alpha: 0.45),
+                  ],
+                  if (_order.status == 'PLACED') ...[
+                    const SizedBox(height: 14),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 44,
+                      child: OutlinedButton(
+                        onPressed: _cancelling ? null : _cancelOrder,
+                        style: OutlinedButton.styleFrom(
+                          backgroundColor: const Color(0xFFFEF2F2),
+                          foregroundColor: const Color(0xFFDC2626),
+                          side: const BorderSide(color: Color(0xFFFCA5A5)),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
                           ),
                         ),
                         child: Text(
-                          _order.status == 'REJECTED'
-                              ? 'Order Rejected${_order.rejectReason != null ? ': ${_order.rejectReason}' : ''}'
-                              : 'Order Cancelled${_order.cancelReason != null ? ': ${_order.cancelReason}' : ''}',
-                          style: const TextStyle(
-                            color: Color(0xFFFCA5A5),
-                            fontWeight: FontWeight.w700,
-                            fontSize: 13.5,
-                          ),
-                        ),
-                      )
-                    else
-                      Column(
-                        children: List.generate(_stages.length, (i) {
-                          final stage = _stages[i];
-                          final reached = stageIdx >= i;
-                          final isCurrent = stageIdx == i;
-                          final isLast = i == _stages.length - 1;
-
-                          return Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Column(
-                                children: [
-                                  Container(
-                                    width: 22,
-                                    height: 22,
-                                    decoration: BoxDecoration(
-                                      shape: BoxShape.circle,
-                                      color: reached
-                                          ? (isCurrent
-                                                ? EatsquadColors.amber
-                                                : EatsquadColors.veg)
-                                          : EatsquadColors.darkElevated,
-                                      border: reached
-                                          ? null
-                                          : Border.all(
-                                              color: EatsquadColors.border,
-                                            ),
-                                    ),
-                                    child: Icon(
-                                      reached ? Icons.check : Icons.circle,
-                                      size: reached ? 14 : 6,
-                                      color: reached
-                                          ? const Color(0xFF0A0B0E)
-                                          : const Color(0xFF4B5563),
-                                    ),
-                                  ),
-                                  if (!isLast)
-                                    Container(
-                                      width: 2,
-                                      height: 30,
-                                      color: stageIdx > i
-                                          ? EatsquadColors.veg
-                                          : EatsquadColors.border,
-                                    ),
-                                ],
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Padding(
-                                  padding: const EdgeInsets.only(bottom: 16),
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        stage.$2,
-                                        style: TextStyle(
-                                          fontWeight: isCurrent
-                                              ? FontWeight.w800
-                                              : FontWeight.w700,
-                                          fontSize: 14,
-                                          color: reached
-                                              ? EatsquadColors.textPrimary
-                                              : EatsquadColors.textSecondary,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        stage.$3,
-                                        style: const TextStyle(
-                                          fontSize: 12,
-                                          color: EatsquadColors.textSecondary,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ],
-                          );
-                        }),
-                      ),
-                    if (_order.canCancel) ...[
-                      const SizedBox(height: 8),
-                      SizedBox(
-                        width: double.infinity,
-                        height: 44,
-                        child: OutlinedButton(
-                          onPressed: _cancelling ? null : _cancelOrder,
-                          style: OutlinedButton.styleFrom(
-                            backgroundColor: EatsquadColors.darkElevated,
-                            foregroundColor: const Color(0xFFFCA5A5),
-                            side: const BorderSide(color: EatsquadColors.border),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                          ),
-                          child: Text(
-                            _cancelling ? 'Cancelling...' : 'Cancel Order',
-                            style: const TextStyle(fontWeight: FontWeight.w700),
-                          ),
+                          _cancelling ? 'Cancelling...' : 'Cancel Order',
+                          style: const TextStyle(fontWeight: FontWeight.w700),
                         ),
                       ),
-                    ],
+                    ),
                   ],
-                ),
+                ],
               ),
             ),
             const SizedBox(height: 14),
 
             // Items & Bill Summary
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Order Items',
-                      style: TextStyle(
-                        fontSize: 15.5,
-                        fontWeight: FontWeight.w800,
-                      ),
+            _lightCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Order Items',
+                    style: TextStyle(
+                      fontSize: 15.5,
+                      fontWeight: FontWeight.w800,
+                      color: Color(0xFF111827),
                     ),
-                    const SizedBox(height: 12),
-                    ..._order.items.map(
-                      (item) => Padding(
-                        padding: const EdgeInsets.only(bottom: 10),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                '${item.itemName} × ${item.quantity}',
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w600,
-                                  fontSize: 13.5,
-                                  color: Colors.white,
-                                ),
-                              ),
-                            ),
-                            Text(
-                              '₹${item.lineTotal}',
+                  ),
+                  const SizedBox(height: 12),
+                  ..._order.items.map(
+                    (item) => Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              '${item.itemName} × ${item.quantity}',
                               style: const TextStyle(
-                                fontWeight: FontWeight.w700,
+                                fontWeight: FontWeight.w600,
                                 fontSize: 13.5,
-                                color: Colors.white,
+                                color: Color(0xFF374151),
                               ),
                             ),
-                          ],
-                        ),
+                          ),
+                          Text(
+                            '₹${item.lineTotal}',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 13.5,
+                              color: Color(0xFF111827),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                    const Divider(height: 18, color: EatsquadColors.border),
-                    _row('Subtotal', '₹${_order.subtotal}'),
-                    const SizedBox(height: 6),
-                    _row('Delivery', '₹${_order.deliveryCharge}'),
-                    const SizedBox(height: 8),
-                    _row(
-                      'Total (${_order.paymentMethod})',
-                      '₹${_order.totalAmount}',
-                      bold: true,
-                    ),
-                  ],
-                ),
+                  ),
+                  const Divider(height: 18, color: Color(0xFFE5E7EB)),
+                  _row('Subtotal', '₹${_order.subtotal}'),
+                  const SizedBox(height: 6),
+                  _row('Delivery', '₹${_order.deliveryCharge}'),
+                  const SizedBox(height: 8),
+                  _row(
+                    'Total (${_order.paymentMethod})',
+                    '₹${_order.totalAmount}',
+                    bold: true,
+                  ),
+                ],
               ),
             ),
             const SizedBox(height: 14),
 
             // Delivery Details
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Delivery Details',
-                      style: TextStyle(
-                        fontSize: 15.5,
-                        fontWeight: FontWeight.w800,
-                      ),
+            _lightCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Delivery Details',
+                    style: TextStyle(
+                      fontSize: 15.5,
+                      fontWeight: FontWeight.w800,
+                      color: Color(0xFF111827),
                     ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    _order.deliveryAddress,
+                    style: const TextStyle(
+                      fontSize: 13.5,
+                      color: Color(0xFF111827),
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Contact: ${_order.contactPhone}',
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      color: Color(0xFF6B7280),
+                    ),
+                  ),
+                  if (_order.deliveryInstructions != null &&
+                      _order.deliveryInstructions!.isNotEmpty) ...[
                     const SizedBox(height: 8),
-                    Text(
-                      _order.deliveryAddress,
-                      style: const TextStyle(
-                        fontSize: 13.5,
-                        color: EatsquadColors.textPrimary,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Contact: ${_order.contactPhone}',
-                      style: const TextStyle(
-                        fontSize: 12.5,
-                        color: EatsquadColors.textSecondary,
-                      ),
-                    ),
-                    if (_order.deliveryInstructions != null &&
-                        _order.deliveryInstructions!.isNotEmpty) ...[
-                      const SizedBox(height: 8),
-                      ..._buildInstructionWidgets(_order.deliveryInstructions!),
-                    ],
+                    ..._buildInstructionWidgets(_order.deliveryInstructions!),
                   ],
-                ),
+                ],
               ),
             ),
             const SizedBox(height: 18),
 
-            ElevatedButton.icon(
-              onPressed: _contactSupport,
-              icon: const Icon(Icons.support_agent_rounded, size: 19),
-              label: const Text('Contact Support'),
+            SizedBox(
+              height: 48,
+              child: ElevatedButton.icon(
+                onPressed: _contactSupport,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: EatsquadColors.amber,
+                  foregroundColor: const Color(0xFF0A0B0E),
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+                icon: const Icon(Icons.support_agent_rounded, size: 19),
+                label: const Text(
+                  'Contact Support',
+                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14.5),
+                ),
+              ),
             ),
           ],
         ),
@@ -471,7 +382,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
           'Notes: $cleanNote',
           style: const TextStyle(
             fontSize: 12.5,
-            color: EatsquadColors.textSecondary,
+            color: Color(0xFF6B7280),
           ),
         ),
       if (mapUrl != null) ...[
@@ -487,7 +398,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
               Icon(
                 Icons.location_on_outlined,
                 size: 15,
-                color: EatsquadColors.amber,
+                color: Color(0xFFB45309),
               ),
               SizedBox(width: 5),
               Text(
@@ -495,7 +406,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                 style: TextStyle(
                   fontSize: 12.5,
                   fontWeight: FontWeight.w600,
-                  color: EatsquadColors.amber,
+                  color: Color(0xFFB45309),
                 ),
               ),
             ],
@@ -514,9 +425,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
           style: TextStyle(
             fontWeight: bold ? FontWeight.w800 : FontWeight.w500,
             fontSize: bold ? 15 : 13,
-            color: bold
-                ? EatsquadColors.textPrimary
-                : EatsquadColors.textSecondary,
+            color: bold ? const Color(0xFF111827) : const Color(0xFF6B7280),
           ),
         ),
         Text(
@@ -524,7 +433,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
           style: TextStyle(
             fontWeight: FontWeight.w800,
             fontSize: bold ? 17 : 13.5,
-            color: bold ? EatsquadColors.amber : Colors.white,
+            color: bold ? const Color(0xFFB45309) : const Color(0xFF111827),
           ),
         ),
       ],
