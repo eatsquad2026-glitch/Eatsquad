@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Check, Copy, Layers, MessageCircle } from 'lucide-react';
+import { Check, Copy, Layers, MessageCircle, UtensilsCrossed } from 'lucide-react';
 import { StatusBadge } from '@/components/StatusBadge';
 import {
   apiFetch,
@@ -22,9 +22,15 @@ interface OrderRecord {
   contactPhone: string;
   deliveryInstructions: string | null;
   placedAt: string;
-  branch: { id: string; name: string; whatsappNumber: string | null };
+  branch: { id: string; name: string; whatsappNumber: string | null; imageUrl?: string | null };
   customer: { name: string; phone: string | null };
-  items: { id: string; itemName: string; quantity: number; lineTotal: number }[];
+  items: {
+    id: string;
+    itemName: string;
+    quantity: number;
+    lineTotal: number;
+    menuItem?: { imageUrl: string | null } | null;
+  }[];
 }
 
 interface OrderCardGroup {
@@ -381,14 +387,39 @@ export default function MainAdminOrdersPage() {
                       </div>
 
                       <div className="mt-2.5 flex flex-wrap gap-2 text-xs text-slate-700">
-                        {order.items.map((item) => (
-                          <span
-                            key={item.id}
-                            className="rounded-md border border-slate-200 bg-white px-2.5 py-1 font-medium"
-                          >
-                            {item.itemName} × {item.quantity} (₹{item.lineTotal})
-                          </span>
-                        ))}
+                        {order.items.map((item) => {
+                          const imgUrl =
+                            item.menuItem?.imageUrl &&
+                            !item.menuItem.imageUrl.includes('default_image.png')
+                              ? item.menuItem.imageUrl
+                              : null;
+                          return (
+                            <span
+                              key={item.id}
+                              className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white py-1 pr-2.5 pl-1 font-medium"
+                            >
+                              {imgUrl ? (
+                                // eslint-disable-next-line @next/next/no-img-element
+                                <img
+                                  src={imgUrl}
+                                  alt={item.itemName}
+                                  loading="lazy"
+                                  className="h-8 w-8 rounded-md object-cover"
+                                />
+                              ) : (
+                                <span className="flex h-8 w-8 items-center justify-center rounded-md bg-slate-100 text-slate-400">
+                                  <UtensilsCrossed className="h-3.5 w-3.5" />
+                                </span>
+                              )}
+                              <span>
+                                {item.itemName} × {item.quantity}{' '}
+                                <span className="font-semibold text-slate-900">
+                                  (₹{item.lineTotal})
+                                </span>
+                              </span>
+                            </span>
+                          );
+                        })}
                       </div>
 
                       <div className="mt-3">{renderOrderActions(order)}</div>
@@ -453,11 +484,39 @@ export default function MainAdminOrdersPage() {
               </div>
 
               <div className="mt-3 flex flex-wrap gap-2 border-t border-slate-100 pt-3 text-xs text-slate-700">
-                {order.items.map((item) => (
-                  <span key={item.id} className="rounded-md bg-slate-100 px-2.5 py-1 font-medium">
-                    {item.itemName} × {item.quantity} (₹{item.lineTotal})
-                  </span>
-                ))}
+                {order.items.map((item) => {
+                  const imgUrl =
+                    item.menuItem?.imageUrl &&
+                    !item.menuItem.imageUrl.includes('default_image.png')
+                      ? item.menuItem.imageUrl
+                      : null;
+                  return (
+                    <span
+                      key={item.id}
+                      className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 py-1 pr-2.5 pl-1 font-medium"
+                    >
+                      {imgUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={imgUrl}
+                          alt={item.itemName}
+                          loading="lazy"
+                          className="h-8 w-8 rounded-md object-cover"
+                        />
+                      ) : (
+                        <span className="flex h-8 w-8 items-center justify-center rounded-md bg-white text-slate-400">
+                          <UtensilsCrossed className="h-3.5 w-3.5" />
+                        </span>
+                      )}
+                      <span>
+                        {item.itemName} × {item.quantity}{' '}
+                        <span className="font-semibold text-slate-900">
+                          (₹{item.lineTotal})
+                        </span>
+                      </span>
+                    </span>
+                  );
+                })}
               </div>
 
               <div className="mt-4 flex flex-wrap items-center gap-2">

@@ -26,10 +26,14 @@ export async function GET(req: NextRequest) {
         ...dateFilter,
       },
       include: {
-        branch: { select: { id: true, name: true, phone: true, whatsappNumber: true } },
+        branch: { select: { id: true, name: true, phone: true, whatsappNumber: true, imageUrl: true } },
         city: { select: { id: true, name: true } },
         customer: { select: { id: true, name: true, email: true, phone: true } },
-        items: true,
+        items: {
+          include: {
+            menuItem: { select: { imageUrl: true } },
+          },
+        },
       },
       orderBy: { placedAt: 'desc' },
       take: 100,
