@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Check, Copy, Layers, MessageCircle, UtensilsCrossed } from 'lucide-react';
+import { Check, Copy, Layers, MessageCircle, Pencil, UtensilsCrossed } from 'lucide-react';
 import { StatusBadge } from '@/components/StatusBadge';
 import { OrderCardSkeleton } from '@/components/Skeleton';
 import {
@@ -19,6 +19,8 @@ interface OrderRecord {
   groupCode: string | null;
   status: string;
   paymentStatus: string;
+  subtotal: number;
+  deliveryCharge: number;
   totalAmount: number;
   deliveryAddress: string;
   contactPhone: string;
@@ -50,6 +52,40 @@ export default function MainAdminOrdersPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [editingPriceId, setEditingPriceId] = useState<string | null>(null);
+  const [editSubtotal, setEditSubtotal] = useState('');
+  const [editDelivery, setEditDelivery] = useState('');
+  const [savingPrice, setSavingPrice] = useState(false);
+
+  const openPriceEditor = (order: OrderRecord) => {
+    setEditingPriceId(order.id);
+    setEditSubtotal(String(order.subtotal));
+    setEditDelivery(String(order.deliveryCharge));
+    setError(null);
+  };
+
+  const handleSavePrice = async (orderId: string) => {
+    const sub = Math.round(Number(editSubtotal));
+    const del = Math.round(Number(editDelivery));
+    if (!Number.isFinite(sub) || sub < 0 || !Number.isFinite(del) || del < 0) {
+      setError('Please enter valid non-negative prices.');
+      return;
+    }
+    setSavingPrice(true);
+    setError(null);
+    try {
+      await apiFetch(`/api/admin/orders/${orderId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ subtotal: sub, deliveryCharge: del }),
+      });
+      setEditingPriceId(null);
+      await loadOrders();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Failed to update price');
+    } finally {
+      setSavingPrice(false);
+    }
+  };
 
   const handleCopyMessage = async (key: string, message: string) => {
     try {
@@ -144,8 +180,83 @@ export default function MainAdminOrdersPage() {
     }
   };
 
+  const renderPriceEditor = (order: OrderRecord) => {
+    if (editingPriceId !== order.id) return null;
+    const previewTotal =
+      (Number(editSubtotal) || 0) + (Number(editDelivery) || 0);
+    return (
+      <div className="mt-3 rounded-xl border border-amber-300 bg-amber-50/70 p-3">
+        <div className="mb-2 text-xs font-bold text-amber-900">
+          Update Order Price ({order.orderCode})
+        </div>
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:items-end">
+          <div>
+            <label className="mb-1 block text-[11px] font-semibold text-slate-600">
+              Subtotal (₹)
+            </label>
+            <input
+              type="number"
+              min={0}
+              value={editSubtotal}
+              onChange={(e) => setEditSubtotal(e.target.value)}
+              className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm font-semibold"
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-[11px] font-semibold text-slate-600">
+              Delivery Fee (₹)
+            </label>
+            <input
+              type="number"
+              min={0}
+              value={editDelivery}
+              onChange={(e) => setEditDelivery(e.target.value)}
+              className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm font-semibold"
+            />
+          </div>
+          <div className="flex flex-col justify-end pb-1">
+            <span className="text-[11px] font-semibold text-slate-500">
+              New Total
+            </span>
+            <span className="text-base font-extrabold text-slate-900">
+              ₹{Math.max(0, Math.round(previewTotal))}
+            </span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              disabled={savingPrice}
+              onClick={() => handleSavePrice(order.id)}
+              className="flex-1 rounded-lg bg-amber-400 px-3 py-1.5 text-xs font-bold text-slate-950 hover:bg-amber-500 disabled:opacity-60"
+            >
+              {savingPrice ? 'Saving...' : 'Save Price'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setEditingPriceId(null)}
+              className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
   const renderOrderActions = (order: OrderRecord) => (
     <div className="flex flex-wrap items-center gap-2">
+      {['PLACED', 'CONFIRMED', 'PREPARING'].includes(order.status) &&
+        editingPriceId !== order.id && (
+          <button
+            type="button"
+            onClick={() => openPriceEditor(order)}
+            className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900 hover:bg-amber-100 sm:py-1.5"
+          >
+            <Pencil className="h-3.5 w-3.5" />
+            Edit Price
+          </button>
+        )}
       {order.status === 'PLACED' && (
         <>
           <button
@@ -153,7 +264,7 @@ export default function MainAdminOrdersPage() {
             onClick={() => updateOrder(order.id, { status: 'CONFIRMED' })}
             className="rounded-lg bg-amber-400 px-3.5 py-2 text-xs font-bold text-slate-950 hover:bg-amber-500 sm:py-1.5"
           >
-            Accept Order
+            Confirm Order
           </button>
           <button
             type="button"
@@ -294,7 +405,7 @@ export default function MainAdminOrdersPage() {
             className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm sm:w-auto"
           >
             <option value="">All Statuses</option>
-            <option value="PLACED">New (Placed)</option>
+            <option value="PLACED">Pending Confirmation</option>
             <option value="CONFIRMED">Confirmed</option>
             <option value="PREPARING">Preparing</option>
             <option value="READY_FOR_DELIVERY">Ready for Delivery</option>
@@ -345,6 +456,8 @@ export default function MainAdminOrdersPage() {
               orders: group.orders.map((o) => ({
                 orderCode: o.orderCode,
                 branchName: o.branch.name,
+                subtotal: o.subtotal,
+                deliveryCharge: o.deliveryCharge,
                 totalAmount: o.totalAmount,
                 items: o.items,
               })),
@@ -451,6 +564,7 @@ export default function MainAdminOrdersPage() {
                       </div>
 
                       <div className="mt-3">{renderOrderActions(order)}</div>
+                      {renderPriceEditor(order)}
                     </div>
                   ))}
                 </div>
@@ -478,6 +592,8 @@ export default function MainAdminOrdersPage() {
             contactPhone: order.contactPhone,
             deliveryAddress: order.deliveryAddress,
             deliveryInstructions: order.deliveryInstructions,
+            subtotal: order.subtotal,
+            deliveryCharge: order.deliveryCharge,
             totalAmount: order.totalAmount,
             items: order.items,
           };
@@ -559,6 +675,7 @@ export default function MainAdminOrdersPage() {
                 {renderOrderActions(order)}
                 {renderShareButtons(order.id, waMessage, waUrl)}
               </div>
+              {renderPriceEditor(order)}
             </div>
           );
         })}

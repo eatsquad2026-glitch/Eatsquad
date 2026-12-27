@@ -37,6 +37,8 @@ export interface WhatsAppOrderPayload {
   contactPhone: string;
   deliveryAddress: string;
   deliveryInstructions?: string | null;
+  subtotal?: number;
+  deliveryCharge?: number;
   totalAmount: number;
   items: { itemName: string; quantity: number; lineTotal: number }[];
   whatsappTarget?: string | null;
@@ -77,18 +79,31 @@ export function parseDeliveryInstructions(raw?: string | null): {
 
 export function formatWhatsAppMessage(order: WhatsAppOrderPayload): string {
   const parsed = parseDeliveryInstructions(order.deliveryInstructions);
+  const divider = '━━━━━━━━━━━━━━━━━━';
+  const itemsTotal = order.subtotal ?? order.items.reduce((s, i) => s + i.lineTotal, 0);
+  const deliveryFee =
+    order.deliveryCharge ?? Math.max(0, order.totalAmount - itemsTotal);
+
   return [
-    `*EATSQUAD ORDER ${order.orderCode}*`,
-    `Branch: ${order.branchName}`,
-    `Customer: ${order.customerName} (${order.contactPhone})`,
-    `Address: ${order.deliveryAddress}`,
-    parsed.mapPin ? `Map Pin: ${parsed.mapPin}` : null,
-    parsed.cleanNotes ? `Note: ${parsed.cleanNotes}` : null,
+    `*EATSQUAD ORDER — ${order.orderCode}*`,
+    divider,
+    `Branch   : ${order.branchName}`,
+    `Customer : ${order.customerName} (${order.contactPhone})`,
+    `Address  : ${order.deliveryAddress}`,
+    parsed.mapPin ? `Map Pin  : ${parsed.mapPin}` : null,
+    parsed.cleanNotes ? `Note     : ${parsed.cleanNotes}` : null,
     '',
-    '*Items:*',
-    ...order.items.map((i) => `• ${i.itemName} × ${i.quantity} (₹${i.lineTotal})`),
+    '*ORDER ITEMS*',
+    ...order.items.map(
+      (i) => `• ${i.itemName} × ${i.quantity}  —  ₹${i.lineTotal}`
+    ),
     '',
-    `*Pay on Delivery (${parsed.payMode || 'Cash / UPI'}): ₹${order.totalAmount}*`,
+    '*BILL SUMMARY*',
+    `Subtotal : ₹${itemsTotal}`,
+    `Delivery : ₹${deliveryFee}`,
+    `*Total   : ₹${order.totalAmount}*`,
+    `Payment  : ${parsed.payMode || 'Pay on Delivery (Cash / UPI)'}`,
+    divider,
   ]
     .filter((l) => l !== null)
     .join('\n');
@@ -110,6 +125,8 @@ export interface GroupedWhatsAppOrderPayload {
   orders: {
     orderCode: string;
     branchName: string;
+    subtotal?: number;
+    deliveryCharge?: number;
     totalAmount: number;
     items: { itemName: string; quantity: number; lineTotal: number }[];
   }[];
@@ -119,27 +136,36 @@ export interface GroupedWhatsAppOrderPayload {
 export function formatGroupedWhatsAppMessage(payload: GroupedWhatsAppOrderPayload): string {
   const grandTotal = payload.orders.reduce((sum, o) => sum + o.totalAmount, 0);
   const parsed = parseDeliveryInstructions(payload.deliveryInstructions);
+  const divider = '━━━━━━━━━━━━━━━━━━';
+
   const lines: (string | null)[] = [
-    `*EATSQUAD COMBINED ORDER ${payload.groupCode}* (${payload.orders.length} Hotels)`,
-    `Customer: ${payload.customerName} (${payload.contactPhone})`,
-    `Address: ${payload.deliveryAddress}`,
-    parsed.mapPin ? `Map Pin: ${parsed.mapPin}` : null,
-    parsed.cleanNotes ? `Note: ${parsed.cleanNotes}` : null,
+    `*EATSQUAD COMBINED ORDER — ${payload.groupCode}*`,
+    `${payload.orders.length} Hotels Combined`,
+    divider,
+    `Customer : ${payload.customerName} (${payload.contactPhone})`,
+    `Address  : ${payload.deliveryAddress}`,
+    parsed.mapPin ? `Map Pin  : ${parsed.mapPin}` : null,
+    parsed.cleanNotes ? `Note     : ${parsed.cleanNotes}` : null,
   ];
 
-  for (const o of payload.orders) {
+  payload.orders.forEach((o, idx) => {
+    const itemsTotal = o.subtotal ?? o.items.reduce((s, i) => s + i.lineTotal, 0);
+    const deliveryFee = o.deliveryCharge ?? Math.max(0, o.totalAmount - itemsTotal);
     lines.push('');
-    lines.push(`*${o.branchName}* (${o.orderCode})`);
+    lines.push(`*${idx + 1}. ${o.branchName} (${o.orderCode})*`);
     for (const i of o.items) {
-      lines.push(`• ${i.itemName} × ${i.quantity} (₹${i.lineTotal})`);
+      lines.push(`• ${i.itemName} × ${i.quantity}  —  ₹${i.lineTotal}`);
     }
-    lines.push(`Subtotal: ₹${o.totalAmount}`);
-  }
+    lines.push(
+      `Subtotal: ₹${itemsTotal}  |  Delivery: ₹${deliveryFee}  |  *₹${o.totalAmount}*`
+    );
+  });
 
   lines.push('');
-  lines.push(
-    `*Total Pay on Delivery (${parsed.payMode || 'Cash / UPI'}): ₹${grandTotal}*`
-  );
+  lines.push(divider);
+  lines.push(`*GRAND TOTAL : ₹${grandTotal}*`);
+  lines.push(`Payment      : ${parsed.payMode || 'Pay on Delivery (Cash / UPI)'}`);
+  lines.push(divider);
   return lines.filter((l) => l !== null).join('\n');
 }
 

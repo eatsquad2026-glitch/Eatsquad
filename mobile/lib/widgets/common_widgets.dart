@@ -115,7 +115,7 @@ class OrderStatusPill extends StatelessWidget {
       case 'PLACED':
         bg = const Color(0xFFFEF3C7);
         fg = const Color(0xFFB45309);
-        label = 'Order Placed';
+        label = 'Pending Confirmation';
         break;
       case 'CONFIRMED':
         bg = const Color(0xFFDBEAFE);

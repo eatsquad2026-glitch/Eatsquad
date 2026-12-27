@@ -14,7 +14,7 @@ const STATUS_STYLES: Record<string, string> = {
 };
 
 const STATUS_LABELS: Record<string, string> = {
-  PLACED: 'New',
+  PLACED: 'Pending Confirmation',
   CONFIRMED: 'Confirmed',
   PREPARING: 'Preparing',
   READY_FOR_DELIVERY: 'Ready',
@@ -22,8 +22,8 @@ const STATUS_LABELS: Record<string, string> = {
   DELIVERED: 'Delivered',
   REJECTED: 'Rejected',
   CANCELLED: 'Cancelled',
-  PENDING: 'COD Pending',
-  COLLECTED: 'COD Collected',
+  PENDING: 'Pay Pending',
+  COLLECTED: 'Collected',
 };
 
 export function StatusBadge({ status }: { status: string }) {

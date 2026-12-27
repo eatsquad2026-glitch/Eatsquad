@@ -10,6 +10,8 @@ const updateOrderSchema = z.object({
   status: z.nativeEnum(OrderStatus).optional(),
   paymentStatus: z.nativeEnum(PaymentStatus).optional(),
   reason: z.string().max(250).optional(),
+  subtotal: z.number().int().min(0).max(100000).optional(),
+  deliveryCharge: z.number().int().min(0).max(10000).optional(),
 });
 
 export async function PATCH(
@@ -26,6 +28,21 @@ export async function PATCH(
     if (!order) return notFound('Order not found');
 
     const updateData: Record<string, unknown> = {};
+
+    if (data.subtotal !== undefined || data.deliveryCharge !== undefined) {
+      if (
+        order.status === OrderStatus.DELIVERED ||
+        order.status === OrderStatus.REJECTED ||
+        order.status === OrderStatus.CANCELLED
+      ) {
+        return badRequest('Cannot edit pricing on a completed or cancelled order');
+      }
+      const nextSubtotal = data.subtotal ?? order.subtotal;
+      const nextDelivery = data.deliveryCharge ?? order.deliveryCharge;
+      updateData.subtotal = nextSubtotal;
+      updateData.deliveryCharge = nextDelivery;
+      updateData.totalAmount = nextSubtotal + nextDelivery;
+    }
 
     if (data.status && data.status !== order.status) {
       if (!canTransitionOrder(order.status, data.status)) {
@@ -51,9 +68,13 @@ export async function PATCH(
       where: { id },
       data: updateData,
       include: {
-        branch: { select: { id: true, name: true } },
+        branch: { select: { id: true, name: true, imageUrl: true } },
         customer: { select: { id: true, name: true, phone: true } },
-        items: true,
+        items: {
+          include: {
+            menuItem: { select: { imageUrl: true } },
+          },
+        },
       },
     });
 

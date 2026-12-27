@@ -222,7 +222,39 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                     ),
                   ],
                   if (_order.status == 'PLACED') ...[
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 12),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFFFBEB),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: const Color(0xFFFCD34D)),
+                      ),
+                      child: const Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Icon(
+                            Icons.hourglass_top_rounded,
+                            size: 18,
+                            color: Color(0xFFB45309),
+                          ),
+                          SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'Request sent — waiting for confirmation. Final price may be updated after review. You can cancel anytime before it is confirmed.',
+                              style: TextStyle(
+                                color: Color(0xFF92400E),
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
+                                height: 1.35,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 12),
                     SizedBox(
                       width: double.infinity,
                       height: 44,
@@ -240,6 +272,38 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                           _cancelling ? 'Cancelling...' : 'Cancel Order',
                           style: const TextStyle(fontWeight: FontWeight.w700),
                         ),
+                      ),
+                    ),
+                  ],
+                  if (_order.status == 'CONFIRMED') ...[
+                    const SizedBox(height: 12),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF0FDF4),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: const Color(0xFF86EFAC)),
+                      ),
+                      child: const Row(
+                        children: [
+                          Icon(
+                            Icons.check_circle_rounded,
+                            size: 18,
+                            color: Color(0xFF16A34A),
+                          ),
+                          SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'Order confirmed by EatSquad — final price locked.',
+                              style: TextStyle(
+                                color: Color(0xFF166534),
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ],
@@ -369,27 +433,58 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
   }
 
   List<Widget> _buildInstructionWidgets(String raw) {
-    final mapMatch = RegExp(r'Map Pin:\s*(https?://\S+)').firstMatch(raw);
-    final mapUrl = mapMatch?.group(1);
-    final cleanNote = raw
-        .replaceAll(RegExp(r'\s*\|\s*Map Pin:\s*https?://\S+'), '')
-        .replaceAll(RegExp(r'Map Pin:\s*https?://\S+'), '')
-        .trim();
+    final parts = raw
+        .split('|')
+        .map((p) => p.trim())
+        .where((p) => p.isNotEmpty)
+        .toList();
+    String? payMode;
+    String? mapUrl;
+    final notes = <String>[];
+
+    for (final part in parts) {
+      if (part.toLowerCase().startsWith('pay mode:')) {
+        payMode = part.substring('pay mode:'.length).trim();
+      } else if (part.toLowerCase().startsWith('map pin:')) {
+        mapUrl = part.substring('map pin:'.length).trim();
+      } else {
+        notes.add(part);
+      }
+    }
 
     return [
-      if (cleanNote.isNotEmpty)
+      if (payMode != null && payMode.isNotEmpty) ...[
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+          decoration: BoxDecoration(
+            color: const Color(0xFFEEF2FF),
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: const Color(0xFFC7D2FE)),
+          ),
+          child: Text(
+            'Payment: $payMode',
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: Color(0xFF3730A3),
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
+      ],
+      if (notes.isNotEmpty)
         Text(
-          'Notes: $cleanNote',
+          'Notes: ${notes.join(' · ')}',
           style: const TextStyle(
             fontSize: 12.5,
             color: Color(0xFF6B7280),
           ),
         ),
-      if (mapUrl != null) ...[
-        if (cleanNote.isNotEmpty) const SizedBox(height: 8),
+      if (mapUrl != null && mapUrl.isNotEmpty) ...[
+        if (notes.isNotEmpty) const SizedBox(height: 8),
         InkWell(
           onTap: () => launchUrl(
-            Uri.parse(mapUrl),
+            Uri.parse(mapUrl!),
             mode: LaunchMode.externalApplication,
           ),
           child: const Row(

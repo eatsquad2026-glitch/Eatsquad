@@ -21,7 +21,7 @@ export async function POST(
     }
 
     if (order.status !== OrderStatus.PLACED) {
-      return badRequest('Order can only be cancelled before branch confirmation');
+      return badRequest('Order can only be cancelled before it is confirmed');
     }
 
     const updated = await prisma.order.update({
