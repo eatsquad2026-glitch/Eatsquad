@@ -87,6 +87,7 @@ class BranchModel {
   final String name;
   final String? description;
   final String? imageUrl;
+  final String? featuredImageUrl;
   final String address;
   final String phone;
   final bool isOpen;
@@ -104,6 +105,7 @@ class BranchModel {
     required this.name,
     this.description,
     this.imageUrl,
+    this.featuredImageUrl,
     required this.address,
     required this.phone,
     required this.isOpen,
@@ -125,6 +127,7 @@ class BranchModel {
       name: (json['name'] as String?) ?? '',
       description: json['description'] as String?,
       imageUrl: json['imageUrl'] as String?,
+      featuredImageUrl: json['featuredImageUrl'] as String?,
       address: (json['address'] as String?) ?? '',
       phone: (json['phone'] as String?) ?? '',
       isOpen: (json['isOpen'] as bool?) ?? true,

@@ -9,59 +9,6 @@ import 'branch_menu_screen.dart';
 
 enum _RestaurantFilter { all, open, nearby }
 
-class _FoodCategory {
-  final String id;
-  final String label;
-  final String asset;
-  final List<String> keywords;
-
-  const _FoodCategory({
-    required this.id,
-    required this.label,
-    required this.asset,
-    required this.keywords,
-  });
-}
-
-const List<_FoodCategory> _homeCategories = [
-  _FoodCategory(
-    id: 'biryani',
-    label: 'Biryani',
-    asset: 'assets/home/cat_biryani.jpg',
-    keywords: ['biryani', 'briyani', 'biriyani', 'pulao'],
-  ),
-  _FoodCategory(
-    id: 'grill',
-    label: 'Grill',
-    asset: 'assets/home/banner_burger.jpg',
-    keywords: ['grill', 'tandoori', 'tikka', 'bbq', 'kebab', 'alfaham'],
-  ),
-  _FoodCategory(
-    id: 'parotta',
-    label: 'Parotta',
-    asset: 'assets/home/cat_indian.jpg',
-    keywords: ['parota', 'parotta', 'dosa', 'dosai', 'roti', 'naan', 'chapathi', 'idly', 'idli'],
-  ),
-  _FoodCategory(
-    id: 'gravy',
-    label: 'Gravy',
-    asset: 'assets/home/hero_biryani.jpg',
-    keywords: ['gravy', 'masala', 'curry', 'kulambu', 'korma', 'butter chicken'],
-  ),
-  _FoodCategory(
-    id: 'rice',
-    label: 'Fried Rice',
-    asset: 'assets/home/cat_pizza.jpg',
-    keywords: ['fried rice', 'noodles', 'schezwan', 'chilli'],
-  ),
-  _FoodCategory(
-    id: 'fry',
-    label: 'Starters',
-    asset: 'assets/home/cat_burgers.jpg',
-    keywords: ['fry', '65', 'roast', 'pepper', 'lollipop', 'wings'],
-  ),
-];
-
 class HomeScreen extends StatefulWidget {
   final ApiClient api;
   final AuthStore authStore;
@@ -91,36 +38,37 @@ class _HomeScreenState extends State<HomeScreen> {
   static const Color _surface = EatsquadColors.darkSurface;
   static const Color _gold = EatsquadColors.amber;
 
+  final PageController _bannerController = PageController(viewportFraction: 0.86);
+  int _activeBannerIndex = 0;
+
   bool _loading = true;
   String? _error;
   List<CityModel> _cities = [];
   String? _selectedCityId;
+  List<BannerModel> _banners = [];
   List<BranchModel> _branches = [];
   PlatformSettingsModel _settings = const PlatformSettingsModel();
   _RestaurantFilter _filter = _RestaurantFilter.all;
-  String? _selectedCategoryId;
 
-  _FoodCategory? get _selectedCategory {
-    if (_selectedCategoryId == null) return null;
-    for (final c in _homeCategories) {
-      if (c.id == _selectedCategoryId) return c;
-    }
-    return null;
+  @override
+  void initState() {
+    super.initState();
+    _selectedCityId = widget.authStore.selectedCityId;
+    _fetchHome();
+  }
+
+  @override
+  void dispose() {
+    _bannerController.dispose();
+    super.dispose();
   }
 
   List<BranchModel> get _visibleBranches {
-    Iterable<BranchModel> list = _branches;
-    if (_selectedCategoryId != null &&
-        _branches.any((b) => b.matchedCategories.isNotEmpty)) {
-      list = list.where(
-        (b) => b.matchedCategories.contains(_selectedCategoryId),
-      );
-    }
     if (_filter == _RestaurantFilter.open) {
-      return list.where((b) => b.isOpen).toList();
+      return _branches.where((b) => b.isOpen).toList();
     }
     if (_filter == _RestaurantFilter.nearby) {
-      final sorted = List<BranchModel>.from(list);
+      final sorted = List<BranchModel>.from(_branches);
       sorted.sort((a, b) {
         final da = a.distanceKm ?? double.infinity;
         final db = b.distanceKm ?? double.infinity;
@@ -128,14 +76,7 @@ class _HomeScreenState extends State<HomeScreen> {
       });
       return sorted;
     }
-    return list.toList();
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    _selectedCityId = widget.authStore.selectedCityId;
-    _fetchHome();
+    return _branches;
   }
 
   CityModel? get _currentCity {
@@ -176,6 +117,9 @@ class _HomeScreenState extends State<HomeScreen> {
           .toList();
       final resolvedCityId = (data['selectedCityId'] as String?) ??
           (cities.isNotEmpty ? cities.first.id : null);
+      final banners = ((data['banners'] as List<dynamic>?) ?? [])
+          .map((e) => BannerModel.fromJson(e as Map<String, dynamic>))
+          .toList();
       final branches = ((data['branches'] as List<dynamic>?) ?? [])
           .map((e) => BranchModel.fromJson(e as Map<String, dynamic>))
           .toList();
@@ -197,8 +141,10 @@ class _HomeScreenState extends State<HomeScreen> {
       setState(() {
         _cities = cities;
         _selectedCityId = resolvedCityId;
+        _banners = banners;
         _branches = branches;
         _settings = settings;
+        if (_activeBannerIndex >= banners.length) _activeBannerIndex = 0;
         _loading = false;
       });
 
@@ -217,7 +163,6 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _openBranch(BranchModel branch) {
-    final activeCategory = _selectedCategory;
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => BranchMenuScreen(
@@ -225,8 +170,6 @@ class _HomeScreenState extends State<HomeScreen> {
           cartStore: widget.cartStore,
           branch: branch,
           cityDeliveryCharge: branch.deliveryCharge ?? _activeDeliveryCharge,
-          initialCategoryLabel: activeCategory?.label,
-          initialCategoryKeywords: activeCategory?.keywords,
           onOpenCartTab: () {
             Navigator.of(context).pop();
             widget.onOpenCartTab();
@@ -236,12 +179,31 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  void _handleBannerTap(BannerModel banner) {
+    final targetId = banner.targetBranchId;
+    if (targetId == null || targetId.isEmpty) return;
+    for (final b in _branches) {
+      if (b.id == targetId) {
+        if (!b.isOpen) {
+          ScaffoldMessenger.of(context).hideCurrentSnackBar();
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('${b.name} is currently closed.'),
+              behavior: SnackBarBehavior.floating,
+              duration: const Duration(seconds: 2),
+            ),
+          );
+          return;
+        }
+        _openBranch(b);
+        return;
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final topPad = MediaQuery.of(context).padding.top;
-    final cityName = _currentCity?.name.trim().isNotEmpty == true
-        ? _currentCity!.name.trim()
-        : 'your city';
 
     return Container(
       color: _bg,
@@ -253,9 +215,9 @@ class _HomeScreenState extends State<HomeScreen> {
           physics: const AlwaysScrollableScrollPhysics(),
           padding: EdgeInsets.zero,
           children: [
-            // Dark Top Header (Logo + Headline, no search bar)
+            // Dark Top Header (Logo + Headline)
             Padding(
-              padding: EdgeInsets.fromLTRB(20, topPad + 14, 20, 24),
+              padding: EdgeInsets.fromLTRB(20, topPad + 14, 20, 22),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -267,10 +229,10 @@ class _HomeScreenState extends State<HomeScreen> {
                       filterQuality: FilterQuality.high,
                     ),
                   ),
-                  const SizedBox(height: 22),
+                  const SizedBox(height: 20),
                   RichText(
-                    text: TextSpan(
-                      style: const TextStyle(
+                    text: const TextSpan(
+                      style: TextStyle(
                         fontSize: 27,
                         fontWeight: FontWeight.w800,
                         height: 1.18,
@@ -278,12 +240,10 @@ class _HomeScreenState extends State<HomeScreen> {
                         color: Colors.white,
                       ),
                       children: [
-                        const TextSpan(
-                          text: 'Order from your\nfavourite restaurant in ',
-                        ),
+                        TextSpan(text: 'Order from your\nfavourite restaurants '),
                         TextSpan(
-                          text: cityName,
-                          style: const TextStyle(color: _gold),
+                          text: 'near you',
+                          style: TextStyle(color: _gold),
                         ),
                       ],
                     ),
@@ -292,7 +252,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
 
-            // White/Light Rounded Sheet Body with 2-Column Restaurant Cards
+            // Light Rounded Sheet Body
             Container(
               constraints: BoxConstraints(
                 minHeight:
@@ -309,101 +269,123 @@ class _HomeScreenState extends State<HomeScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    "What's on your mind?",
-                    style: TextStyle(
-                      fontSize: 16.5,
-                      fontWeight: FontWeight.w800,
-                      color: Color(0xFF111827),
-                      letterSpacing: -0.2,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  SizedBox(
-                    height: 100,
-                    child: ListView.separated(
-                      scrollDirection: Axis.horizontal,
-                      itemCount: _homeCategories.length,
-                      separatorBuilder: (_, _) => const SizedBox(width: 14),
-                      itemBuilder: (_, index) {
-                        final cat = _homeCategories[index];
-                        final selected = _selectedCategoryId == cat.id;
-                        return GestureDetector(
-                          onTap: () {
-                            final hasLocalCatData = _branches.any(
-                              (b) => b.matchedCategories.isNotEmpty,
-                            );
-                            setState(() {
-                              _selectedCategoryId = selected ? null : cat.id;
-                            });
-                            if (!hasLocalCatData) {
-                              _fetchHome();
-                            }
-                          },
-                          child: SizedBox(
-                            width: 72,
-                            child: Column(
-                              children: [
-                                AnimatedContainer(
-                                  duration: const Duration(milliseconds: 180),
-                                  width: 68,
-                                  height: 68,
-                                  padding: const EdgeInsets.all(2.5),
-                                  decoration: BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    border: Border.all(
-                                      color: selected
-                                          ? _gold
-                                          : const Color(0xFFE5E7EB),
-                                      width: selected ? 2.5 : 1.2,
-                                    ),
-                                    color: Colors.white,
-                                    boxShadow: selected
-                                        ? [
-                                            BoxShadow(
-                                              color: _gold.withValues(
-                                                alpha: 0.35,
-                                              ),
-                                              blurRadius: 8,
-                                              offset: const Offset(0, 2),
-                                            ),
-                                          ]
-                                        : null,
-                                  ),
-                                  child: ClipOval(
-                                    child: Image.asset(
-                                      cat.asset,
-                                      cacheWidth: 160,
-                                      fit: BoxFit.cover,
-                                      filterQuality: FilterQuality.medium,
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(height: 6),
-                                Text(
-                                  cat.label,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: selected
-                                        ? FontWeight.w800
-                                        : FontWeight.w600,
-                                    color: selected
-                                        ? const Color(0xFF111827)
-                                        : const Color(0xFF4B5563),
-                                  ),
-                                ),
-                              ],
-                            ),
+                  // Offers For You Carousel (controlled by Main Admin)
+                  if (_banners.isNotEmpty) ...[
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text(
+                          'Offers For You',
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w800,
+                            color: Color(0xFF111827),
+                            letterSpacing: -0.2,
                           ),
-                        );
-                      },
+                        ),
+                        if (_banners.length > 1)
+                          const Row(
+                            children: [
+                              Text(
+                                'Swipe',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                  color: Color(0xFF4B5563),
+                                ),
+                              ),
+                              SizedBox(width: 4),
+                              Icon(
+                                Icons.arrow_forward_rounded,
+                                size: 16,
+                                color: Color(0xFF4B5563),
+                              ),
+                            ],
+                          ),
+                      ],
                     ),
-                  ),
-                  const SizedBox(height: 18),
+                    const SizedBox(height: 12),
+                    SizedBox(
+                      height: 148,
+                      child: PageView.builder(
+                        controller: _bannerController,
+                        padEnds: false,
+                        itemCount: _banners.length,
+                        onPageChanged: (i) =>
+                            setState(() => _activeBannerIndex = i),
+                        itemBuilder: (_, index) {
+                          final banner = _banners[index];
+                          return Padding(
+                            padding: EdgeInsets.only(
+                              right: index == _banners.length - 1 ? 0 : 12,
+                            ),
+                            child: GestureDetector(
+                              onTap: () => _handleBannerTap(banner),
+                              child: Container(
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(18),
+                                  color: const Color(0xFF171B23),
+                                  boxShadow: const [
+                                    BoxShadow(
+                                      color: Color(0x14000000),
+                                      blurRadius: 10,
+                                      offset: Offset(0, 4),
+                                    ),
+                                  ],
+                                ),
+                                clipBehavior: Clip.antiAlias,
+                                child: Image.network(
+                                  optimizeImageUrl(
+                                    banner.imageUrl,
+                                    maxWidth: 720,
+                                  ),
+                                  fit: BoxFit.cover,
+                                  cacheWidth: 720,
+                                  gaplessPlayback: true,
+                                  errorBuilder: (_, _, _) => Container(
+                                    color: const Color(0xFF1F2937),
+                                    alignment: Alignment.center,
+                                    padding: const EdgeInsets.all(16),
+                                    child: Text(
+                                      banner.title,
+                                      textAlign: TextAlign.center,
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontWeight: FontWeight.w800,
+                                        fontSize: 16,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                    if (_banners.length > 1) ...[
+                      const SizedBox(height: 10),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: List.generate(_banners.length, (i) {
+                          final active = i == _activeBannerIndex;
+                          return AnimatedContainer(
+                            duration: const Duration(milliseconds: 200),
+                            margin: const EdgeInsets.symmetric(horizontal: 3),
+                            width: active ? 16 : 7,
+                            height: 7,
+                            decoration: BoxDecoration(
+                              color: active ? _gold : const Color(0xFFD1D5DB),
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                          );
+                        }),
+                      ),
+                    ],
+                    const SizedBox(height: 20),
+                  ],
 
+                  // Popular Restaurants Header
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
@@ -448,7 +430,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       _buildFilterChip('Nearby', _RestaurantFilter.nearby),
                     ],
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 14),
 
                   if (_loading)
                     const SizedBox(
@@ -535,20 +517,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                     )
                   else
-                    GridView.builder(
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      itemCount: _visibleBranches.length,
-                      gridDelegate:
-                          const SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: 2,
-                        crossAxisSpacing: 12,
-                        mainAxisSpacing: 14,
-                        childAspectRatio: 0.78,
-                      ),
-                      itemBuilder: (_, index) =>
-                          _buildGridRestaurantCard(_visibleBranches[index]),
-                    ),
+                    ..._visibleBranches.map(_buildHorizontalRestaurantCard),
                 ],
               ),
             ),
@@ -564,7 +533,7 @@ class _HomeScreenState extends State<HomeScreen> {
       onTap: () => setState(() => _filter = value),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 160),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
         decoration: BoxDecoration(
           color: active ? const Color(0xFF111827) : Colors.white,
           borderRadius: BorderRadius.circular(20),
@@ -576,7 +545,7 @@ class _HomeScreenState extends State<HomeScreen> {
           label,
           style: TextStyle(
             color: active ? _gold : const Color(0xFF4B5563),
-            fontSize: 12.5,
+            fontSize: 13,
             fontWeight: active ? FontWeight.w800 : FontWeight.w600,
           ),
         ),
@@ -591,7 +560,7 @@ class _HomeScreenState extends State<HomeScreen> {
     0,      0,      0,      1, 0,
   ]);
 
-  Widget _buildGridRestaurantCard(BranchModel branch) {
+  Widget _buildHorizontalRestaurantCard(BranchModel branch) {
     final isClosed = !branch.isOpen;
     final subtitle = (branch.description != null &&
             branch.description!.trim().isNotEmpty)
@@ -599,143 +568,154 @@ class _HomeScreenState extends State<HomeScreen> {
         : branch.address;
 
     final cardContent = Container(
-      padding: const EdgeInsets.all(10),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: isClosed ? const Color(0xFFF3F4F6) : Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: isClosed ? const Color(0xFFE5E7EB) : const Color(0xFFE5E7EB),
-        ),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0xFFE5E7EB)),
         boxShadow: isClosed
             ? null
             : const [
                 BoxShadow(
-                  color: Color(0x12000000),
+                  color: Color(0x0F000000),
                   blurRadius: 12,
                   offset: Offset(0, 4),
                 ),
               ],
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Row(
         children: [
-          // Top Restaurant Brand Logo / Photo
-          Expanded(
-            child: Container(
-              width: double.infinity,
-              decoration: BoxDecoration(
-                color: const Color(0xFFF9FAFB),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: const Color(0xFFF0F1F4)),
-              ),
-              padding: const EdgeInsets.all(8),
-              clipBehavior: Clip.antiAlias,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(10),
-                child: (branch.imageUrl != null &&
-                        branch.imageUrl!.trim().isNotEmpty)
-                    ? Image.network(
-                        optimizeImageUrl(branch.imageUrl!, maxWidth: 320),
-                        cacheWidth: 320,
-                        gaplessPlayback: true,
-                        fit: BoxFit.contain,
-                        filterQuality: FilterQuality.medium,
-                        errorBuilder: (_, _, _) => Image.asset(
-                          'assets/home/hero_biryani.jpg',
-                          cacheWidth: 320,
-                          fit: BoxFit.cover,
-                        ),
-                      )
-                    : Image.asset(
+          // Left: Bigger Framed Shop Logo
+          Container(
+            width: 96,
+            height: 96,
+            decoration: BoxDecoration(
+              color: const Color(0xFF0A0B0E),
+              borderRadius: BorderRadius.circular(16),
+            ),
+            padding: const EdgeInsets.all(6),
+            clipBehavior: Clip.antiAlias,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: (branch.imageUrl != null &&
+                      branch.imageUrl!.trim().isNotEmpty)
+                  ? Image.network(
+                      optimizeImageUrl(branch.imageUrl!, maxWidth: 240),
+                      cacheWidth: 240,
+                      gaplessPlayback: true,
+                      fit: BoxFit.contain,
+                      errorBuilder: (_, _, _) => Image.asset(
                         'assets/home/hero_biryani.jpg',
-                        cacheWidth: 320,
+                        cacheWidth: 240,
                         fit: BoxFit.cover,
                       ),
-              ),
+                    )
+                  : Image.asset(
+                      'assets/home/hero_biryani.jpg',
+                      cacheWidth: 240,
+                      fit: BoxFit.cover,
+                    ),
             ),
           ),
-          const SizedBox(height: 10),
-          Text(
-            branch.name,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w800,
-              color: isClosed ? const Color(0xFF6B7280) : const Color(0xFF111827),
-              letterSpacing: -0.2,
+          const SizedBox(width: 16),
+
+          // Right: Name, Timing/Subtitle, Open/Closed Status
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  branch.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 18.5,
+                    fontWeight: FontWeight.w800,
+                    color: isClosed
+                        ? const Color(0xFF6B7280)
+                        : const Color(0xFF111827),
+                    letterSpacing: -0.2,
+                  ),
+                ),
+                const SizedBox(height: 5),
+                Text(
+                  subtitle,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    color: Color(0xFF6B7280),
+                    height: 1.3,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Container(
+                      width: 8,
+                      height: 8,
+                      decoration: BoxDecoration(
+                        color: isClosed
+                            ? const Color(0xFF9CA3AF)
+                            : const Color(0xFF16A34A),
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      isClosed ? 'Closed' : 'Open',
+                      style: TextStyle(
+                        color: isClosed
+                            ? const Color(0xFF6B7280)
+                            : const Color(0xFF15803D),
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ),
           ),
-          const SizedBox(height: 4),
-          Text(
-            subtitle,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontSize: 11.5,
-              color: Color(0xFF6B7280),
+          if (!isClosed) ...[
+            const SizedBox(width: 8),
+            const Icon(
+              Icons.arrow_forward_ios_rounded,
+              size: 16,
+              color: Color(0xFFB45309),
             ),
-          ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              Container(
-                width: 7,
-                height: 7,
-                decoration: BoxDecoration(
-                  color: isClosed
-                      ? const Color(0xFF9CA3AF)
-                      : const Color(0xFF16A34A),
-                  shape: BoxShape.circle,
-                ),
-              ),
-              const SizedBox(width: 5),
-              Text(
-                isClosed ? 'Closed' : 'Open',
-                style: TextStyle(
-                  color: isClosed
-                      ? const Color(0xFF6B7280)
-                      : const Color(0xFF15803D),
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const Spacer(),
-              if (!isClosed)
-                const Icon(
-                  Icons.arrow_forward_ios_rounded,
-                  size: 13,
-                  color: Color(0xFFB45309),
-                ),
-            ],
-          ),
+          ],
         ],
       ),
     );
 
-    return Material(
-      color: Colors.transparent,
-      borderRadius: BorderRadius.circular(18),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(18),
-        onTap: isClosed
-            ? () {
-                ScaffoldMessenger.of(context).hideCurrentSnackBar();
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text('${branch.name} is currently closed.'),
-                    behavior: SnackBarBehavior.floating,
-                    duration: const Duration(seconds: 2),
-                  ),
-                );
-              }
-            : () => _openBranch(branch),
-        child: isClosed
-            ? ColorFiltered(
-                colorFilter: _grayscaleFilter,
-                child: Opacity(opacity: 0.6, child: cardContent),
-              )
-            : cardContent,
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(20),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(20),
+          onTap: isClosed
+              ? () {
+                  ScaffoldMessenger.of(context).hideCurrentSnackBar();
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('${branch.name} is currently closed.'),
+                      behavior: SnackBarBehavior.floating,
+                      duration: const Duration(seconds: 2),
+                    ),
+                  );
+                }
+              : () => _openBranch(branch),
+          child: isClosed
+              ? ColorFiltered(
+                  colorFilter: _grayscaleFilter,
+                  child: Opacity(opacity: 0.6, child: cardContent),
+                )
+              : cardContent,
+        ),
       ),
     );
   }

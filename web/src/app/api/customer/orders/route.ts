@@ -6,6 +6,7 @@ import { ok, created, badRequest, handleApiError } from '@/lib/api-response';
 import { requireAuth } from '@/lib/auth';
 import { formatOrderCode } from '@/lib/order-helpers';
 import { isBranchCurrentlyOpen } from '@/lib/geo';
+import { sendWhatsAppOrderConfirmation } from '@/lib/whatsapp';
 
 export async function GET(req: NextRequest) {
   try {
@@ -242,6 +243,32 @@ export async function POST(req: NextRequest) {
       },
       { maxWait: 10000, timeout: 25000 }
     );
+
+    // Non-blocking WhatsApp order confirmation (supports single & multi-hotel orders)
+    try {
+      const isMulti = createdOrders.length > 1;
+      const summaryCode = isMulti
+        ? (createdOrders[0].groupCode ?? createdOrders[0].orderCode)
+        : createdOrders[0].orderCode;
+      const branchSummary = isMulti
+        ? createdOrders.map((o) => o.branch.name).join(', ')
+        : createdOrders[0].branch.name;
+      const itemsSummary = createdOrders
+        .flatMap((o) => o.items.map((i) => `${i.itemName} × ${i.quantity}`))
+        .join(', ');
+      const grandTotal = createdOrders.reduce((sum, o) => sum + o.totalAmount, 0);
+
+      await sendWhatsAppOrderConfirmation({
+        to: contactPhone,
+        customerName: user.name || 'Customer',
+        orderCode: summaryCode,
+        branchSummary,
+        itemsSummary,
+        totalAmount: grandTotal,
+      });
+    } catch (waErr) {
+      console.error('WhatsApp notification skipped:', waErr);
+    }
 
     return created({ order: createdOrders[0], orders: createdOrders });
   } catch (err) {

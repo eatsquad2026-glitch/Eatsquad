@@ -8,21 +8,11 @@ import {
   isBranchCurrentlyOpen,
 } from '@/lib/geo';
 
-const CATEGORY_KEYWORDS: Record<string, string[]> = {
-  biryani: ['biryani', 'briyani', 'biriyani', 'pulao'],
-  grill: ['grill', 'tandoori', 'tikka', 'bbq', 'kebab', 'alfaham'],
-  parotta: ['parota', 'parotta', 'dosa', 'dosai', 'roti', 'naan', 'chapathi', 'idly', 'idli'],
-  gravy: ['gravy', 'masala', 'curry', 'kulambu', 'korma', 'butter chicken'],
-  rice: ['fried rice', 'noodles', 'schezwan', 'chilli'],
-  fry: ['fry', '65', 'roast', 'pepper', 'lollipop', 'wings'],
-};
-
 export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
     const cityIdParam = searchParams.get('cityId');
     const search = searchParams.get('search')?.trim().toLowerCase();
-    const category = searchParams.get('category')?.trim().toLowerCase();
     const latParam = searchParams.get('lat');
     const lngParam = searchParams.get('lng');
 
@@ -34,11 +24,21 @@ export async function GET(req: NextRequest) {
       Number.isFinite(userLat) &&
       Number.isFinite(userLng);
 
-    // Fetch cities, settings, and active branches in ONE parallel round-trip
-    const [cities, settings, rawBranches] = await Promise.all([
+    // Fetch cities, active offer banners, settings, and active branches in ONE parallel round-trip
+    const [cities, banners, settings, rawBranches] = await Promise.all([
       prisma.city.findMany({
         where: { isActive: true },
         orderBy: { name: 'asc' },
+      }),
+      prisma.banner.findMany({
+        where: { isActive: true },
+        orderBy: [{ sortOrder: 'asc' }, { createdAt: 'desc' }],
+        select: {
+          id: true,
+          title: true,
+          imageUrl: true,
+          targetBranchId: true,
+        },
       }),
       prisma.platformSetting.findUnique({ where: { id: 'default' } }),
       prisma.branch.findMany({
@@ -62,7 +62,7 @@ export async function GET(req: NextRequest) {
           city: { select: { id: true, name: true, deliveryCharge: true } },
           menuItems: {
             where: { isActive: true },
-            select: { name: true },
+            select: { name: true, imageUrl: true },
           },
         },
       }),
@@ -76,32 +76,24 @@ export async function GET(req: NextRequest) {
           return null;
         }
 
-        const itemNamesLower = branch.menuItems.map((m) => m.name.toLowerCase());
-
         if (search) {
           const matchesBranch =
             branch.name.toLowerCase().includes(search) ||
             (branch.description?.toLowerCase().includes(search) ?? false);
-          const matchesItem = itemNamesLower.some((n) => n.includes(search));
+          const matchesItem = branch.menuItems.some((m) =>
+            m.name.toLowerCase().includes(search)
+          );
           if (!matchesBranch && !matchesItem) {
             return null;
           }
         }
 
-        const matchedCategories: string[] = [];
-        for (const [catId, keys] of Object.entries(CATEGORY_KEYWORDS)) {
-          if (itemNamesLower.some((n) => keys.some((k) => n.includes(k)))) {
-            matchedCategories.push(catId);
-          }
-        }
-
-        if (
-          category &&
-          CATEGORY_KEYWORDS[category] &&
-          !matchedCategories.includes(category)
-        ) {
-          return null;
-        }
+        const featuredDish = branch.menuItems.find(
+          (m) =>
+            m.imageUrl &&
+            m.imageUrl.trim().length > 0 &&
+            !m.imageUrl.includes('default_image.png')
+        );
 
         const liveIsOpen = isBranchCurrentlyOpen({
           isOpen: branch.isOpen,
@@ -135,7 +127,7 @@ export async function GET(req: NextRequest) {
             isOpen: liveIsOpen,
             distanceKm: Number(distanceKm.toFixed(2)),
             deliveryCharge,
-            matchedCategories,
+            featuredImageUrl: featuredDish?.imageUrl ?? null,
           };
         }
 
@@ -145,7 +137,7 @@ export async function GET(req: NextRequest) {
           distanceKm: null,
           deliveryCharge:
             branch.perKmCharge || branch.city?.deliveryCharge || 15,
-          matchedCategories,
+          featuredImageUrl: featuredDish?.imageUrl ?? null,
         };
       })
       .filter((b): b is NonNullable<typeof b> => b !== null);
@@ -153,7 +145,7 @@ export async function GET(req: NextRequest) {
     return ok({
       cities,
       selectedCityId: selectedCityId ?? null,
-      banners: [],
+      banners,
       branches,
       settings,
       legal: {

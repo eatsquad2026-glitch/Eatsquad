@@ -15,6 +15,7 @@ import {
   Bell,
   Menu,
   X,
+  Tag,
 } from 'lucide-react';
 import { apiFetch, PortalUser } from '@/lib/client-api';
 
@@ -43,6 +44,7 @@ const MAIN_ADMIN_GROUPS: NavGroup[] = [
     items: [
       { label: 'Branches', href: '/admin/branches', icon: <Store className="h-4 w-4 shrink-0" /> },
       { label: 'Menu', href: '/admin/menu', icon: <UtensilsCrossed className="h-4 w-4 shrink-0" /> },
+      { label: 'Offers', href: '/admin/offers', icon: <Tag className="h-4 w-4 shrink-0" /> },
       { label: 'Customers', href: '/admin/customers', icon: <Users className="h-4 w-4 shrink-0" /> },
       { label: 'Settings', href: '/admin/settings', icon: <Settings className="h-4 w-4 shrink-0" /> },
     ],
