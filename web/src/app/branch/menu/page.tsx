@@ -24,6 +24,7 @@ interface BranchMenuItem {
 
 export default function BranchMenuPage() {
   const [items, setItems] = useState<BranchMenuItem[]>([]);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   // Filters
@@ -52,6 +53,9 @@ export default function BranchMenuPage() {
       })
       .catch((e) => {
         if (active) setError(e.message);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
       });
     return () => {
       active = false;
@@ -197,7 +201,27 @@ export default function BranchMenuPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {filteredItems.length === 0 ? (
+              {loading ? (
+                Array.from({ length: 6 }).map((_, idx) => (
+                  <tr key={idx} className="animate-pulse">
+                    <td className="px-4 py-3">
+                      <div className="flex items-center gap-3">
+                        <div className="h-11 w-11 shrink-0 rounded-xl bg-slate-200" />
+                        <div className="space-y-1.5">
+                          <div className="h-4 w-36 rounded bg-slate-200" />
+                          <div className="h-3 w-24 rounded bg-slate-100" />
+                        </div>
+                      </div>
+                    </td>
+                    <td className="px-4 py-3"><div className="h-5 w-16 rounded-full bg-slate-100" /></td>
+                    <td className="px-4 py-3"><div className="h-4 w-12 rounded bg-slate-200" /></td>
+                    <td className="px-4 py-3"><div className="h-6 w-20 rounded-full bg-slate-100" /></td>
+                    <td className="px-4 py-3">
+                      <div className="ml-auto h-7 w-16 rounded-lg bg-slate-100" />
+                    </td>
+                  </tr>
+                ))
+              ) : filteredItems.length === 0 ? (
                 <tr>
                   <td colSpan={5} className="px-4 py-14 text-center">
                     <UtensilsCrossed className="mx-auto mb-2.5 h-8 w-8 text-slate-300" />

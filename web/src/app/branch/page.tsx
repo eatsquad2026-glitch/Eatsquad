@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { StatusBadge } from '@/components/StatusBadge';
+import { KpiCardSkeleton } from '@/components/Skeleton';
 import { apiFetch } from '@/lib/client-api';
 
 interface BranchDashboardData {
@@ -65,14 +66,23 @@ export default function BranchDashboardPage() {
     <div className="space-y-6">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-              {data?.branch.name ?? 'Branch'} Dashboard
-            </h1>
-            <p className="mt-0.5 text-sm text-slate-500">
-              {data?.branch.city.name ?? ''} · Manage your daily orders, menu, and cash records.
-            </p>
+            {data ? (
+              <>
+                <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+                  {data.branch.name} Dashboard
+                </h1>
+                <p className="mt-0.5 text-sm text-slate-500">
+                  {data.branch.city.name} · Manage your daily orders, menu, and cash records.
+                </p>
+              </>
+            ) : (
+              <div className="animate-pulse space-y-2">
+                <div className="h-7 w-56 rounded-md bg-slate-200" />
+                <div className="h-4 w-72 max-w-full rounded bg-slate-100" />
+              </div>
+            )}
           </div>
-          {data && (
+          {data ? (
             <button
               type="button"
               onClick={toggleOpenStatus}
@@ -84,6 +94,8 @@ export default function BranchDashboardPage() {
             >
               {data.branch.isOpen ? 'Branch Open (Tap to Close)' : 'Branch Closed (Tap to Open)'}
             </button>
+          ) : (
+            <div className="h-10 w-full animate-pulse rounded-xl bg-slate-200 sm:w-52" />
           )}
         </div>
 
@@ -93,36 +105,54 @@ export default function BranchDashboardPage() {
             <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
               Today&apos;s Orders
             </div>
-            <div className="mt-2 text-2xl font-extrabold text-slate-900 sm:text-3xl">
-              {data?.stats.todayOrders ?? '—'}
-            </div>
+            {data ? (
+              <div className="mt-2 text-2xl font-extrabold text-slate-900 sm:text-3xl">
+                {data.stats.todayOrders}
+              </div>
+            ) : (
+              <KpiCardSkeleton />
+            )}
           </div>
           <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs sm:p-5">
             <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
               Pending Orders
             </div>
-            <div className="mt-2 text-2xl font-extrabold text-amber-600 sm:text-3xl">
-              {data?.stats.pendingOrders ?? '—'}
-            </div>
+            {data ? (
+              <div className="mt-2 text-2xl font-extrabold text-amber-600 sm:text-3xl">
+                {data.stats.pendingOrders}
+              </div>
+            ) : (
+              <KpiCardSkeleton />
+            )}
           </div>
           <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs sm:p-5">
             <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
               Done / Cancelled
             </div>
-            <div className="mt-2 text-xl font-extrabold text-slate-900 sm:text-2xl">
-              {data ? `${data.stats.completedOrders} / ${data.stats.cancelledOrders}` : '—'}
-            </div>
+            {data ? (
+              <div className="mt-2 text-xl font-extrabold text-slate-900 sm:text-2xl">
+                {data.stats.completedOrders} / {data.stats.cancelledOrders}
+              </div>
+            ) : (
+              <KpiCardSkeleton />
+            )}
           </div>
           <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs sm:p-5">
             <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
               Today&apos;s Sales
             </div>
-            <div className="mt-2 truncate text-xl font-extrabold text-emerald-700 sm:text-2xl">
-              ₹{data?.stats.dailySales ?? 0}
-            </div>
-            <div className="mt-0.5 text-[11px] text-slate-400">
-              Month: ₹{data?.stats.monthlySales ?? 0}
-            </div>
+            {data ? (
+              <>
+                <div className="mt-2 truncate text-xl font-extrabold text-emerald-700 sm:text-2xl">
+                  ₹{data.stats.dailySales.toLocaleString('en-IN')}
+                </div>
+                <div className="mt-0.5 text-[11px] text-slate-400">
+                  Month: ₹{data.stats.monthlySales.toLocaleString('en-IN')}
+                </div>
+              </>
+            ) : (
+              <KpiCardSkeleton withSubtext />
+            )}
           </div>
         </div>
 
@@ -137,6 +167,19 @@ export default function BranchDashboardPage() {
 
           {/* Mobile Cards (< sm) */}
           <div className="divide-y divide-slate-100 sm:hidden">
+            {!data &&
+              Array.from({ length: 4 }).map((_, idx) => (
+                <div key={idx} className="flex animate-pulse items-center justify-between gap-3 p-4">
+                  <div className="space-y-1.5">
+                    <div className="h-4 w-20 rounded bg-slate-200" />
+                    <div className="h-3 w-28 rounded bg-slate-100" />
+                  </div>
+                  <div className="flex flex-col items-end gap-1.5">
+                    <div className="h-4 w-12 rounded bg-slate-200" />
+                    <div className="h-5 w-16 rounded-full bg-slate-100" />
+                  </div>
+                </div>
+              ))}
             {data?.recentOrders.map((o) => (
               <div key={o.id} className="flex items-center justify-between gap-3 p-4">
                 <div className="min-w-0">
@@ -168,6 +211,15 @@ export default function BranchDashboardPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
+                {!data &&
+                  Array.from({ length: 4 }).map((_, idx) => (
+                    <tr key={idx} className="animate-pulse">
+                      <td className="py-3 pr-3 pl-5"><div className="h-4 w-20 rounded bg-slate-200" /></td>
+                      <td className="px-3 py-3"><div className="h-4 w-28 rounded bg-slate-100" /></td>
+                      <td className="px-3 py-3"><div className="ml-auto h-4 w-12 rounded bg-slate-200" /></td>
+                      <td className="py-3 pr-5 pl-3"><div className="ml-auto h-5 w-16 rounded-full bg-slate-100" /></td>
+                    </tr>
+                  ))}
                 {data?.recentOrders.map((o) => (
                   <tr key={o.id} className="hover:bg-slate-50/70">
                     <td className="py-3 pr-3 pl-5 font-semibold text-slate-900">{o.orderCode}</td>

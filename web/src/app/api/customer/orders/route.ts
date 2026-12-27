@@ -5,7 +5,11 @@ import { prisma } from '@/lib/prisma';
 import { ok, created, badRequest, handleApiError } from '@/lib/api-response';
 import { requireAuth } from '@/lib/auth';
 import { formatOrderCode } from '@/lib/order-helpers';
-import { isBranchCurrentlyOpen } from '@/lib/geo';
+import {
+  calculatePerKmDeliveryFee,
+  haversineDistanceKm,
+  isBranchCurrentlyOpen,
+} from '@/lib/geo';
 import { sendWhatsAppOrderConfirmation } from '@/lib/whatsapp';
 
 export async function GET(req: NextRequest) {
@@ -41,6 +45,8 @@ const singleOrderSchema = z.object({
   deliveryAddress: z.string().min(5).max(400),
   contactPhone: z.string().min(8).max(20),
   deliveryInstructions: z.string().max(300).optional().nullable(),
+  lat: z.number().finite().min(-90).max(90).optional().nullable(),
+  lng: z.number().finite().min(-180).max(180).optional().nullable(),
   items: z.array(orderItemSchema).min(1),
 });
 
@@ -48,6 +54,8 @@ const batchOrderSchema = z.object({
   deliveryAddress: z.string().min(5).max(400),
   contactPhone: z.string().min(8).max(20),
   deliveryInstructions: z.string().max(300).optional().nullable(),
+  lat: z.number().finite().min(-90).max(90).optional().nullable(),
+  lng: z.number().finite().min(-180).max(180).optional().nullable(),
   orders: z
     .array(
       z.object({
@@ -68,6 +76,8 @@ export async function POST(req: NextRequest) {
     let deliveryAddress: string;
     let contactPhone: string;
     let deliveryInstructions: string | null;
+    let userLat: number | null = null;
+    let userLng: number | null = null;
     let requestedOrders: Array<{
       branchId: string;
       cityId: string;
@@ -79,12 +89,16 @@ export async function POST(req: NextRequest) {
       deliveryAddress = parsed.deliveryAddress.trim();
       contactPhone = parsed.contactPhone.trim();
       deliveryInstructions = parsed.deliveryInstructions?.trim() ?? null;
+      userLat = parsed.lat ?? null;
+      userLng = parsed.lng ?? null;
       requestedOrders = parsed.orders;
     } else {
       const parsed = singleOrderSchema.parse(body);
       deliveryAddress = parsed.deliveryAddress.trim();
       contactPhone = parsed.contactPhone.trim();
       deliveryInstructions = parsed.deliveryInstructions?.trim() ?? null;
+      userLat = parsed.lat ?? null;
+      userLng = parsed.lng ?? null;
       requestedOrders = [
         {
           branchId: parsed.branchId,
@@ -178,8 +192,28 @@ export async function POST(req: NextRequest) {
         return badRequest(`Minimum order amount for ${branch.name} is ₹${minOrder}`);
       }
 
-      const deliveryCharge =
-        branch.perKmCharge || city.deliveryCharge || settings?.defaultDeliveryCharge || 0;
+      const perKmRate =
+        branch.perKmCharge || city.deliveryCharge || settings?.defaultDeliveryCharge || 20;
+      const hasBothCoords =
+        userLat !== null &&
+        userLng !== null &&
+        Number.isFinite(userLat) &&
+        Number.isFinite(userLng) &&
+        branch.latitude !== null &&
+        branch.longitude !== null &&
+        Number.isFinite(branch.latitude) &&
+        Number.isFinite(branch.longitude);
+      const deliveryCharge = hasBothCoords
+        ? calculatePerKmDeliveryFee(
+            haversineDistanceKm(
+              userLat!,
+              userLng!,
+              branch.latitude!,
+              branch.longitude!
+            ),
+            perKmRate
+          )
+        : perKmRate;
       const totalAmount = subtotal + deliveryCharge;
 
       preparedOrders.push({

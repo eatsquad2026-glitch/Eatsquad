@@ -136,7 +136,7 @@ export async function GET(req: NextRequest) {
           isOpen: liveIsOpen,
           distanceKm: null,
           deliveryCharge:
-            branch.perKmCharge || branch.city?.deliveryCharge || 15,
+            branch.perKmCharge || branch.city?.deliveryCharge || 20,
           featuredImageUrl: featuredDish?.imageUrl ?? null,
         };
       })

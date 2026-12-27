@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Check, Copy, Layers, MessageCircle, UtensilsCrossed } from 'lucide-react';
 import { StatusBadge } from '@/components/StatusBadge';
+import { OrderCardSkeleton } from '@/components/Skeleton';
 import {
   apiFetch,
   formatGroupedWhatsAppMessage,
@@ -45,6 +46,7 @@ export default function MainAdminOrdersPage() {
   const [branchFilter, setBranchFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [dateFilter, setDateFilter] = useState('');
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
@@ -89,6 +91,9 @@ export default function MainAdminOrdersPage() {
       })
       .catch((e) => {
         if (active) setError(e.message);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
       });
     return () => {
       active = false;
@@ -266,7 +271,10 @@ export default function MainAdminOrdersPage() {
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 lg:flex lg:flex-wrap">
           <select
             value={branchFilter}
-            onChange={(e) => setBranchFilter(e.target.value)}
+            onChange={(e) => {
+              setLoading(true);
+              setBranchFilter(e.target.value);
+            }}
             className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm sm:w-auto"
           >
             <option value="">All Branches</option>
@@ -278,7 +286,10 @@ export default function MainAdminOrdersPage() {
           </select>
           <select
             value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
+            onChange={(e) => {
+              setLoading(true);
+              setStatusFilter(e.target.value);
+            }}
             className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm sm:w-auto"
           >
             <option value="">All Statuses</option>
@@ -294,7 +305,10 @@ export default function MainAdminOrdersPage() {
           <input
             type="date"
             value={dateFilter}
-            onChange={(e) => setDateFilter(e.target.value)}
+            onChange={(e) => {
+              setLoading(true);
+              setDateFilter(e.target.value);
+            }}
             className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm sm:w-auto"
           />
         </div>
@@ -307,7 +321,12 @@ export default function MainAdminOrdersPage() {
       )}
 
       <div className="space-y-3">
-        {groupedCards.map((group) => {
+        {loading &&
+          Array.from({ length: 3 }).map((_, idx) => (
+            <OrderCardSkeleton key={idx} />
+          ))}
+
+        {!loading && groupedCards.map((group) => {
           const isMulti = group.orders.length > 1 && group.groupCode !== null;
 
           if (isMulti) {
@@ -527,7 +546,7 @@ export default function MainAdminOrdersPage() {
           );
         })}
 
-        {orders.length === 0 && (
+        {!loading && orders.length === 0 && (
           <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-400">
             No orders match your current filters.
           </div>

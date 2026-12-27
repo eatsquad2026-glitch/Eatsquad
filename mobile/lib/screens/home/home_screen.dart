@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import '../../models/models.dart';
 import '../../services/api_client.dart';
@@ -39,6 +40,7 @@ class _HomeScreenState extends State<HomeScreen> {
   static const Color _gold = EatsquadColors.amber;
 
   final PageController _bannerController = PageController(viewportFraction: 0.86);
+  Timer? _bannerTimer;
   int _activeBannerIndex = 0;
 
   bool _loading = true;
@@ -59,8 +61,23 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   void dispose() {
+    _bannerTimer?.cancel();
     _bannerController.dispose();
     super.dispose();
+  }
+
+  void _startBannerAutoScroll() {
+    _bannerTimer?.cancel();
+    if (_banners.length <= 1) return;
+    _bannerTimer = Timer.periodic(const Duration(seconds: 3), (_) {
+      if (!mounted || !_bannerController.hasClients || _banners.length <= 1) {
+        return;
+      }
+      _bannerController.nextPage(
+        duration: const Duration(milliseconds: 650),
+        curve: Curves.easeInOutCubic,
+      );
+    });
   }
 
   List<BranchModel> get _visibleBranches {
@@ -144,9 +161,10 @@ class _HomeScreenState extends State<HomeScreen> {
         _banners = banners;
         _branches = branches;
         _settings = settings;
-        if (_activeBannerIndex >= banners.length) _activeBannerIndex = 0;
+        _activeBannerIndex = 0;
         _loading = false;
       });
+      _startBannerAutoScroll();
 
       if (resolvedCityId != null) {
         widget.authStore.setSelectedCity(resolvedCityId);
@@ -283,84 +301,76 @@ class _HomeScreenState extends State<HomeScreen> {
                             letterSpacing: -0.2,
                           ),
                         ),
-                        if (_banners.length > 1)
-                          const Row(
-                            children: [
-                              Text(
-                                'Swipe',
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                  color: Color(0xFF4B5563),
-                                ),
-                              ),
-                              SizedBox(width: 4),
-                              Icon(
-                                Icons.arrow_forward_rounded,
-                                size: 16,
-                                color: Color(0xFF4B5563),
-                              ),
-                            ],
-                          ),
                       ],
                     ),
                     const SizedBox(height: 12),
                     SizedBox(
                       height: 148,
-                      child: PageView.builder(
-                        controller: _bannerController,
-                        padEnds: false,
-                        itemCount: _banners.length,
-                        onPageChanged: (i) =>
-                            setState(() => _activeBannerIndex = i),
-                        itemBuilder: (_, index) {
-                          final banner = _banners[index];
-                          return Padding(
-                            padding: EdgeInsets.only(
-                              right: index == _banners.length - 1 ? 0 : 12,
-                            ),
-                            child: GestureDetector(
-                              onTap: () => _handleBannerTap(banner),
-                              child: Container(
-                                decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(18),
-                                  color: const Color(0xFF171B23),
-                                  boxShadow: const [
-                                    BoxShadow(
-                                      color: Color(0x14000000),
-                                      blurRadius: 10,
-                                      offset: Offset(0, 4),
-                                    ),
-                                  ],
-                                ),
-                                clipBehavior: Clip.antiAlias,
-                                child: Image.network(
-                                  optimizeImageUrl(
-                                    banner.imageUrl,
-                                    maxWidth: 720,
+                      child: NotificationListener<ScrollNotification>(
+                        onNotification: (notification) {
+                          if (notification is ScrollStartNotification &&
+                              notification.dragDetails != null) {
+                            _bannerTimer?.cancel();
+                          } else if (notification is ScrollEndNotification) {
+                            _startBannerAutoScroll();
+                          }
+                          return false;
+                        },
+                        child: PageView.builder(
+                          controller: _bannerController,
+                          padEnds: false,
+                          itemCount: _banners.length > 1 ? null : _banners.length,
+                          onPageChanged: (i) =>
+                              setState(() => _activeBannerIndex = i % _banners.length),
+                          itemBuilder: (_, index) {
+                            final banner = _banners[index % _banners.length];
+                            return Padding(
+                              padding: EdgeInsets.only(
+                                right: _banners.length > 1 ? 12 : 0,
+                              ),
+                              child: GestureDetector(
+                                onTap: () => _handleBannerTap(banner),
+                                child: Container(
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(18),
+                                    color: const Color(0xFF171B23),
+                                    boxShadow: const [
+                                      BoxShadow(
+                                        color: Color(0x14000000),
+                                        blurRadius: 10,
+                                        offset: Offset(0, 4),
+                                      ),
+                                    ],
                                   ),
-                                  fit: BoxFit.cover,
-                                  cacheWidth: 720,
-                                  gaplessPlayback: true,
-                                  errorBuilder: (_, _, _) => Container(
-                                    color: const Color(0xFF1F2937),
-                                    alignment: Alignment.center,
-                                    padding: const EdgeInsets.all(16),
-                                    child: Text(
-                                      banner.title,
-                                      textAlign: TextAlign.center,
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontWeight: FontWeight.w800,
-                                        fontSize: 16,
+                                  clipBehavior: Clip.antiAlias,
+                                  child: Image.network(
+                                    optimizeImageUrl(
+                                      banner.imageUrl,
+                                      maxWidth: 1080,
+                                    ),
+                                    fit: BoxFit.cover,
+                                    cacheWidth: 1080,
+                                    gaplessPlayback: true,
+                                    errorBuilder: (_, _, _) => Container(
+                                      color: const Color(0xFF1F2937),
+                                      alignment: Alignment.center,
+                                      padding: const EdgeInsets.all(16),
+                                      child: Text(
+                                        banner.title,
+                                        textAlign: TextAlign.center,
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontWeight: FontWeight.w800,
+                                          fontSize: 16,
+                                        ),
                                       ),
                                     ),
                                   ),
                                 ),
                               ),
-                            ),
-                          );
-                        },
+                            );
+                          },
+                        ),
                       ),
                     ),
                     if (_banners.length > 1) ...[
@@ -408,7 +418,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           borderRadius: BorderRadius.circular(20),
                         ),
                         child: Text(
-                          '${_visibleBranches.length} ${_visibleBranches.length == 1 ? 'Place' : 'Places'}',
+                          '${_visibleBranches.length} ${_visibleBranches.length == 1 ? 'Hotel' : 'Hotels'}',
                           style: const TextStyle(
                             color: Color(0xFFB45309),
                             fontSize: 12,

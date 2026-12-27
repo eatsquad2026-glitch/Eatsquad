@@ -373,6 +373,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         'deliveryInstructions': instructionsParts.isEmpty
             ? null
             : instructionsParts.join(' | '),
+        'lat': widget.authStore.latitude,
+        'lng': widget.authStore.longitude,
         'orders': widget.cartStore.groups
             .map(
               (group) => {

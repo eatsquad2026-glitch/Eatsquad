@@ -24,6 +24,7 @@ interface Banner {
 export default function MainAdminSettingsPage() {
   const [settings, setSettings] = useState<Settings | null>(null);
   const [banners, setBanners] = useState<Banner[]>([]);
+  const [loading, setLoading] = useState(true);
   const [bannerTitle, setBannerTitle] = useState('');
   const [bannerUrl, setBannerUrl] = useState('');
   const [bannerError, setBannerError] = useState<string | null>(null);
@@ -47,7 +48,10 @@ export default function MainAdminSettingsPage() {
         setSettings(res.settings);
         setBanners(res.banners);
       })
-      .catch(console.error);
+      .catch(console.error)
+      .finally(() => {
+        if (active) setLoading(false);
+      });
     return () => {
       active = false;
     };
@@ -119,7 +123,25 @@ export default function MainAdminSettingsPage() {
           </div>
         )}
 
-        {settings && (
+        {loading && (
+          <div className="animate-pulse space-y-4 rounded-xl border border-slate-200 bg-white p-5">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              {Array.from({ length: 4 }).map((_, idx) => (
+                <div key={idx} className="space-y-1.5">
+                  <div className="h-3 w-36 rounded bg-slate-200" />
+                  <div className="h-10 w-full rounded-lg bg-slate-100" />
+                </div>
+              ))}
+            </div>
+            <div className="space-y-1.5">
+              <div className="h-3 w-28 rounded bg-slate-200" />
+              <div className="h-20 w-full rounded-lg bg-slate-100" />
+            </div>
+            <div className="h-10 w-36 rounded-lg bg-slate-200" />
+          </div>
+        )}
+
+        {!loading && settings && (
           <form onSubmit={handleSave} className="rounded-xl border border-slate-200 bg-white p-5 space-y-4">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
@@ -224,7 +246,20 @@ export default function MainAdminSettingsPage() {
           </form>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {banners.map((b) => (
+            {loading &&
+              Array.from({ length: 3 }).map((_, idx) => (
+                <div
+                  key={idx}
+                  className="animate-pulse overflow-hidden rounded-lg border border-slate-200 bg-slate-50"
+                >
+                  <div className="h-28 w-full bg-slate-200" />
+                  <div className="flex items-center justify-between p-3">
+                    <div className="h-4 w-32 rounded bg-slate-200" />
+                    <div className="h-3 w-12 rounded bg-slate-100" />
+                  </div>
+                </div>
+              ))}
+            {!loading && banners.map((b) => (
               <div key={b.id} className="overflow-hidden rounded-lg border border-slate-200 bg-slate-50 text-sm">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img

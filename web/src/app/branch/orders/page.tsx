@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Check, Copy, MessageCircle } from 'lucide-react';
 import { StatusBadge } from '@/components/StatusBadge';
+import { OrderCardSkeleton } from '@/components/Skeleton';
 import { apiFetch, formatWhatsAppMessage, formatWhatsAppShareUrl } from '@/lib/client-api';
 
 interface BranchOrder {
@@ -23,6 +24,7 @@ interface BranchOrder {
 export default function BranchOrdersPage() {
   const [orders, setOrders] = useState<BranchOrder[]>([]);
   const [statusFilter, setStatusFilter] = useState('');
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
@@ -53,6 +55,9 @@ export default function BranchOrdersPage() {
       })
       .catch((e) => {
         if (active) setError(e.message);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
       });
     return () => {
       active = false;
@@ -83,7 +88,10 @@ export default function BranchOrdersPage() {
           </div>
           <select
             value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
+            onChange={(e) => {
+              setLoading(true);
+              setStatusFilter(e.target.value);
+            }}
             className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm sm:w-auto sm:py-2"
           >
             <option value="">All Orders</option>
@@ -105,7 +113,12 @@ export default function BranchOrdersPage() {
         )}
 
         <div className="space-y-3">
-          {orders.map((order) => {
+          {loading &&
+            Array.from({ length: 3 }).map((_, idx) => (
+              <OrderCardSkeleton key={idx} />
+            ))}
+
+          {!loading && orders.map((order) => {
             const waPayload = {
               orderCode: order.orderCode,
               branchName: order.branch.name,
@@ -256,7 +269,7 @@ export default function BranchOrdersPage() {
             );
           })}
 
-          {orders.length === 0 && (
+          {!loading && orders.length === 0 && (
             <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-400">
               No branch orders found.
             </div>

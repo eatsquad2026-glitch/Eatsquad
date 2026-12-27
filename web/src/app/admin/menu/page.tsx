@@ -222,7 +222,10 @@ export default function MainAdminMenuPage() {
               <Store className="h-3.5 w-3.5 text-slate-400" />
               <select
                 value={branchFilter}
-                onChange={(e) => setBranchFilter(e.target.value)}
+                onChange={(e) => {
+                  setLoading(true);
+                  setBranchFilter(e.target.value);
+                }}
                 className="bg-transparent text-xs font-semibold text-slate-700 focus:outline-none"
               >
                 <option value="">All Branches</option>
