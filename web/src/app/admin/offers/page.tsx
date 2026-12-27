@@ -209,7 +209,7 @@ export default function MainAdminOffersPage() {
 
           <div>
             <label className="mb-1 block text-xs font-semibold text-slate-600">
-              Banner Image (Recommended wide ratio ~16:7) *
+              Banner Image (Recommended 16:7 · 1200 × 525 px) *
             </label>
             <ImageUploader
               value={imageUrl}
