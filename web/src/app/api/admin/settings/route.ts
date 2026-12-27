@@ -32,6 +32,8 @@ const settingsSchema = z.object({
   supportWhatsapp: z.string().max(30).optional(),
   supportEmail: z.string().email().or(z.literal('')).optional(),
   aboutText: z.string().max(4000).optional(),
+  isAppDown: z.boolean().optional(),
+  appDownMessage: z.string().max(500).optional(),
 });
 
 export async function PATCH(req: NextRequest) {

@@ -53,6 +53,7 @@ export async function GET(req: NextRequest) {
           address: true,
           phone: true,
           isOpen: true,
+          overrideMode: true,
           latitude: true,
           longitude: true,
           deliveryRadiusKm: true,
@@ -97,6 +98,7 @@ export async function GET(req: NextRequest) {
 
         const liveIsOpen = isBranchCurrentlyOpen({
           isOpen: branch.isOpen,
+          overrideMode: branch.overrideMode,
           openingHours: branch.openingHours,
           closedDays: branch.closedDays,
         });

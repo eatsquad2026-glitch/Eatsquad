@@ -53,6 +53,7 @@ interface Branch {
   closedDays: string[] | null;
   isServiceActive: boolean;
   isOpen: boolean;
+  overrideMode?: 'AUTO' | 'FORCE_OPEN' | 'FORCE_CLOSED';
   city: { id: string; name: string };
   admins: { id: string; name: string; email: string; isActive: boolean }[];
 }
@@ -357,6 +358,29 @@ export default function MainAdminBranchesPage() {
     await loadData();
   };
 
+  const setBranchOverrideMode = async (
+    branch: Branch,
+    overrideMode: 'AUTO' | 'FORCE_OPEN' | 'FORCE_CLOSED'
+  ) => {
+    setError(null);
+    try {
+      await apiFetch(`/api/admin/branches/${branch.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ overrideMode }),
+      });
+      await loadData();
+      flashSuccess(
+        overrideMode === 'FORCE_OPEN'
+          ? `${branch.name} is now Open Now.`
+          : overrideMode === 'FORCE_CLOSED'
+            ? `${branch.name} is now Closed Now.`
+            : `${branch.name} is now Following Hours.`
+      );
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Failed to update branch status');
+    }
+  };
+
   const openAddAccountForBranch = (branchId: string) => {
     setAccountBranchId(branchId);
     setAccountName('');
@@ -573,12 +597,20 @@ export default function MainAdminBranchesPage() {
                       </span>
                       <span
                         className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                          branch.isOpen
-                            ? 'bg-emerald-100 text-emerald-700'
-                            : 'bg-slate-200 text-slate-600'
+                          (branch.overrideMode ?? 'AUTO') === 'FORCE_OPEN'
+                            ? 'bg-emerald-100 text-emerald-800'
+                            : (branch.overrideMode ?? 'AUTO') === 'FORCE_CLOSED'
+                              ? 'bg-rose-100 text-rose-700'
+                              : branch.isOpen
+                                ? 'bg-sky-100 text-sky-800'
+                                : 'bg-slate-200 text-slate-600'
                         }`}
                       >
-                        {branch.isOpen ? 'Open' : 'Closed'}
+                        {(branch.overrideMode ?? 'AUTO') === 'FORCE_OPEN'
+                          ? 'Open Now'
+                          : (branch.overrideMode ?? 'AUTO') === 'FORCE_CLOSED'
+                            ? 'Closed Now'
+                            : 'Following Hours'}
                       </span>
                       <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-800">
                         {branch.deliveryRadiusKm} km radius • ₹{branch.perKmCharge}/km
@@ -632,6 +664,35 @@ export default function MainAdminBranchesPage() {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
+                  <div className="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5">
+                    {(
+                      [
+                        { key: 'AUTO', label: 'Following Hours' },
+                        { key: 'FORCE_OPEN', label: 'Open Now' },
+                        { key: 'FORCE_CLOSED', label: 'Closed Now' },
+                      ] as const
+                    ).map((opt) => {
+                      const active = (branch.overrideMode ?? 'AUTO') === opt.key;
+                      const activeCls =
+                        opt.key === 'FORCE_OPEN'
+                          ? 'bg-emerald-600 text-white shadow-2xs'
+                          : opt.key === 'FORCE_CLOSED'
+                            ? 'bg-rose-600 text-white shadow-2xs'
+                            : 'bg-slate-900 text-white shadow-2xs';
+                      return (
+                        <button
+                          key={opt.key}
+                          type="button"
+                          onClick={() => setBranchOverrideMode(branch, opt.key)}
+                          className={`rounded-md px-2.5 py-1 text-[11px] font-bold transition ${
+                            active ? activeCls : 'text-slate-600 hover:text-slate-900'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
                   <button
                     onClick={() => toggleBranchService(branch)}
                     className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${

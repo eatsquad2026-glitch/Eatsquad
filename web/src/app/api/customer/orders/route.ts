@@ -124,6 +124,13 @@ export async function POST(req: NextRequest) {
       }),
     ]);
 
+    if (settings?.isAppDown) {
+      return badRequest(
+        settings.appDownMessage?.trim() ||
+          'We are temporarily closed for maintenance. Please check back shortly.'
+      );
+    }
+
     const minOrder = settings?.minimumOrderAmount ?? 0;
     const branchMap = new Map(branches.map((b) => [b.id, b]));
     const cityMap = new Map(cities.map((c) => [c.id, c]));
@@ -154,6 +161,8 @@ export async function POST(req: NextRequest) {
       }
       const liveIsOpen = isBranchCurrentlyOpen({
         isOpen: branch.isOpen,
+        isServiceActive: branch.isServiceActive,
+        overrideMode: branch.overrideMode,
         openingHours: branch.openingHours,
         closedDays: branch.closedDays,
       });

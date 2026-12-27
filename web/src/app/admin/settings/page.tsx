@@ -12,6 +12,8 @@ interface Settings {
   supportWhatsapp: string;
   supportEmail: string;
   aboutText: string;
+  isAppDown: boolean;
+  appDownMessage: string;
 }
 
 interface Banner {
@@ -138,6 +140,81 @@ export default function MainAdminSettingsPage() {
               <div className="h-20 w-full rounded-lg bg-slate-100" />
             </div>
             <div className="h-10 w-36 rounded-lg bg-slate-200" />
+          </div>
+        )}
+
+        {!loading && settings && (
+          <div
+            className={`rounded-xl border p-5 transition ${
+              settings.isAppDown
+                ? 'border-rose-300 bg-rose-50'
+                : 'border-slate-200 bg-white'
+            }`}
+          >
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <div className="flex items-center gap-2">
+                  <h2 className="text-base font-bold text-slate-900">
+                    Temporary App Down (Maintenance Mode)
+                  </h2>
+                  <span
+                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                      settings.isAppDown
+                        ? 'bg-rose-600 text-white'
+                        : 'bg-emerald-100 text-emerald-700'
+                    }`}
+                  >
+                    {settings.isAppDown ? 'APP PAUSED' : 'APP LIVE'}
+                  </span>
+                </div>
+                <p className="mt-0.5 text-xs text-slate-600">
+                  When turned ON, customers see your maintenance message and new orders are temporarily blocked.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={async () => {
+                  const next = !settings.isAppDown;
+                  const defaultMsg =
+                    'We are temporarily closed for maintenance. Please check back shortly.';
+                  const prevSettings = settings;
+                  setSavedMsg(null);
+                  setSettings({
+                    ...settings,
+                    isAppDown: next,
+                    appDownMessage: settings.appDownMessage || defaultMsg,
+                  });
+                  try {
+                    await apiFetch('/api/admin/settings', {
+                      method: 'PATCH',
+                      body: JSON.stringify({
+                        isAppDown: next,
+                        appDownMessage: settings.appDownMessage || defaultMsg,
+                      }),
+                    });
+                    setSavedMsg(
+                      next
+                        ? 'App is now paused (Maintenance Mode ON).'
+                        : 'App is now LIVE again.'
+                    );
+                  } catch (err) {
+                    setSettings(prevSettings);
+                    setBannerError(
+                      err instanceof Error
+                        ? err.message
+                        : 'Failed to update app status'
+                    );
+                  }
+                }}
+                className={`w-full shrink-0 rounded-xl px-4 py-2.5 text-xs font-bold text-white shadow-2xs transition sm:w-auto ${
+                  settings.isAppDown
+                    ? 'bg-emerald-600 hover:bg-emerald-700'
+                    : 'bg-rose-600 hover:bg-rose-700'
+                }`}
+              >
+                {settings.isAppDown ? 'Bring App Back Online' : 'Pause App Temporarily'}
+              </button>
+            </div>
           </div>
         )}
 

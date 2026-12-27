@@ -104,6 +104,7 @@ model Branch {
   closedDays       Json?
   isServiceActive  Boolean  @default(true) // Main Admin toggle
   isOpen          Boolean  @default(true) // Branch Admin live open/closed toggle
+  overrideMode    String   @default("AUTO") // AUTO | FORCE_OPEN | FORCE_CLOSED
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 
@@ -247,5 +248,7 @@ model PlatformSetting {
   supportWhatsapp       String   @default("")
   supportEmail          String   @default("")
   aboutText             String   @default("")
+  isAppDown             Boolean  @default(false)
+  appDownMessage        String   @default("We are temporarily closed for maintenance. Please check back shortly.")
   updatedAt             DateTime @updatedAt
 }

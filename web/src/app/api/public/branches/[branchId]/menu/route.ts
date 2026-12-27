@@ -63,6 +63,7 @@ export async function GET(
         isOpen: isBranchCurrentlyOpen({
           isOpen: branch.isOpen,
           isServiceActive: branch.isServiceActive,
+          overrideMode: branch.overrideMode,
           openingHours: branch.openingHours,
           closedDays: branch.closedDays,
         }),

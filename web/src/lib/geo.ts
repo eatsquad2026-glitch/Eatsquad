@@ -13,11 +13,24 @@ const WEEKDAYS = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'] as const;
 export function isBranchCurrentlyOpen(params: {
   isOpen: boolean;
   isServiceActive?: boolean;
+  overrideMode?: string | null;
   openingHours?: unknown;
   closedDays?: unknown;
   now?: Date;
 }): boolean {
-  if (!params.isOpen || params.isServiceActive === false) {
+  if (params.isServiceActive === false) {
+    return false;
+  }
+
+  const mode = (params.overrideMode ?? 'AUTO').toUpperCase();
+  if (mode === 'FORCE_OPEN') {
+    return true;
+  }
+  if (mode === 'FORCE_CLOSED') {
+    return false;
+  }
+
+  if (!params.isOpen) {
     return false;
   }
 

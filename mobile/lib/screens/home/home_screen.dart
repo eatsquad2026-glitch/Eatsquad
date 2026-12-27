@@ -223,6 +223,80 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     final topPad = MediaQuery.of(context).padding.top;
 
+    if (!_loading && _settings.isAppDown) {
+      return Container(
+        color: _bg,
+        width: double.infinity,
+        padding: EdgeInsets.fromLTRB(28, topPad + 24, 28, 28),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Image.asset(
+              'assets/brand/logo-horizontal.png',
+              height: 48,
+              fit: BoxFit.contain,
+              filterQuality: FilterQuality.high,
+            ),
+            const SizedBox(height: 40),
+            Container(
+              width: 88,
+              height: 88,
+              decoration: BoxDecoration(
+                color: const Color(0xFF1F232C),
+                shape: BoxShape.circle,
+                border: Border.all(color: _gold.withValues(alpha: 0.4), width: 2),
+              ),
+              child: const Icon(
+                Icons.pause_circle_outline_rounded,
+                color: _gold,
+                size: 46,
+              ),
+            ),
+            const SizedBox(height: 24),
+            const Text(
+              'Temporarily Unavailable',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 22,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              _settings.appDownMessage,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: Color(0xFF9CA3AF),
+                fontSize: 14.5,
+                height: 1.45,
+              ),
+            ),
+            const SizedBox(height: 28),
+            SizedBox(
+              width: 200,
+              height: 48,
+              child: ElevatedButton.icon(
+                onPressed: _fetchHome,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: _gold,
+                  foregroundColor: const Color(0xFF0A0B0E),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+                icon: const Icon(Icons.refresh_rounded, size: 18),
+                label: const Text(
+                  'Check Again',
+                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14.5),
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
     return Container(
       color: _bg,
       child: RefreshIndicator(

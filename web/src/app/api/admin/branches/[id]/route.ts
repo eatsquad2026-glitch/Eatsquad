@@ -30,6 +30,7 @@ const updateBranchSchema = z.object({
   closedDays: z.array(WEEKDAY_ENUM).optional().nullable(),
   isServiceActive: z.boolean().optional(),
   isOpen: z.boolean().optional(),
+  overrideMode: z.enum(['AUTO', 'FORCE_OPEN', 'FORCE_CLOSED']).optional(),
 });
 
 export async function PATCH(
@@ -96,7 +97,13 @@ export async function PATCH(
               ? (data.closedDays as Prisma.InputJsonValue)
               : Prisma.JsonNull,
         isServiceActive: data.isServiceActive,
-        isOpen: data.isOpen,
+        isOpen:
+          data.overrideMode === 'FORCE_CLOSED'
+            ? false
+            : data.overrideMode === 'FORCE_OPEN' || data.overrideMode === 'AUTO'
+              ? true
+              : data.isOpen,
+        overrideMode: data.overrideMode,
       },
       include: { city: { select: { id: true, name: true } } },
     });

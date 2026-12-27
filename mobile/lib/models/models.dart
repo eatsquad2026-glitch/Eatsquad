@@ -374,6 +374,8 @@ class PlatformSettingsModel {
   final String supportWhatsapp;
   final String supportEmail;
   final String aboutText;
+  final bool isAppDown;
+  final String appDownMessage;
 
   const PlatformSettingsModel({
     this.minimumOrderAmount = 0,
@@ -382,10 +384,14 @@ class PlatformSettingsModel {
     this.supportWhatsapp = '',
     this.supportEmail = '',
     this.aboutText = '',
+    this.isAppDown = false,
+    this.appDownMessage =
+        'We are temporarily closed for maintenance. Please check back shortly.',
   });
 
   factory PlatformSettingsModel.fromJson(Map<String, dynamic>? json) {
     if (json == null) return const PlatformSettingsModel();
+    final msg = (json['appDownMessage'] as String?)?.trim();
     return PlatformSettingsModel(
       minimumOrderAmount: (json['minimumOrderAmount'] as num?)?.toInt() ?? 0,
       defaultDeliveryCharge:
@@ -394,6 +400,10 @@ class PlatformSettingsModel {
       supportWhatsapp: (json['supportWhatsapp'] as String?) ?? '',
       supportEmail: (json['supportEmail'] as String?) ?? '',
       aboutText: (json['aboutText'] as String?) ?? '',
+      isAppDown: json['isAppDown'] == true,
+      appDownMessage: (msg != null && msg.isNotEmpty)
+          ? msg
+          : 'We are temporarily closed for maintenance. Please check back shortly.',
     );
   }
 }

@@ -11,6 +11,7 @@ interface BranchDashboardData {
     id: string;
     name: string;
     isOpen: boolean;
+    overrideMode?: 'AUTO' | 'FORCE_OPEN' | 'FORCE_CLOSED';
     isServiceActive: boolean;
     city: { name: string };
   };
@@ -53,11 +54,13 @@ export default function BranchDashboardPage() {
     };
   }, []);
 
-  const toggleOpenStatus = async () => {
+  const setOverrideMode = async (
+    overrideMode: 'AUTO' | 'FORCE_OPEN' | 'FORCE_CLOSED'
+  ) => {
     if (!data) return;
     await apiFetch('/api/branch/status', {
       method: 'PATCH',
-      body: JSON.stringify({ isOpen: !data.branch.isOpen }),
+      body: JSON.stringify({ overrideMode }),
     });
     await loadDashboard();
   };
@@ -83,19 +86,37 @@ export default function BranchDashboardPage() {
             )}
           </div>
           {data ? (
-            <button
-              type="button"
-              onClick={toggleOpenStatus}
-              className={`w-full rounded-xl px-4 py-2.5 text-sm font-bold shadow-2xs transition sm:w-auto ${
-                data.branch.isOpen
-                  ? 'bg-emerald-600 text-white hover:bg-emerald-700'
-                  : 'bg-rose-600 text-white hover:bg-rose-700'
-              }`}
-            >
-              {data.branch.isOpen ? 'Branch Open (Tap to Close)' : 'Branch Closed (Tap to Open)'}
-            </button>
+            <div className="inline-flex w-full rounded-xl border border-slate-200 bg-slate-100 p-1 sm:w-auto">
+              {(
+                [
+                  { key: 'AUTO', label: 'Following Hours' },
+                  { key: 'FORCE_OPEN', label: 'Open Now' },
+                  { key: 'FORCE_CLOSED', label: 'Closed Now' },
+                ] as const
+              ).map((opt) => {
+                const active = (data.branch.overrideMode ?? 'AUTO') === opt.key;
+                const activeCls =
+                  opt.key === 'FORCE_OPEN'
+                    ? 'bg-emerald-600 text-white shadow-2xs'
+                    : opt.key === 'FORCE_CLOSED'
+                      ? 'bg-rose-600 text-white shadow-2xs'
+                      : 'bg-slate-900 text-white shadow-2xs';
+                return (
+                  <button
+                    key={opt.key}
+                    type="button"
+                    onClick={() => setOverrideMode(opt.key)}
+                    className={`flex-1 rounded-lg px-3.5 py-2 text-xs font-bold transition sm:flex-initial ${
+                      active ? activeCls : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
           ) : (
-            <div className="h-10 w-full animate-pulse rounded-xl bg-slate-200 sm:w-52" />
+            <div className="h-10 w-full animate-pulse rounded-xl bg-slate-200 sm:w-72" />
           )}
         </div>
 
