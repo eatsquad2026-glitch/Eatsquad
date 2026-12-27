@@ -51,6 +51,8 @@ class _HomeScreenState extends State<HomeScreen> {
   List<BranchModel> _branches = [];
   PlatformSettingsModel _settings = const PlatformSettingsModel();
   _RestaurantFilter _filter = _RestaurantFilter.all;
+  bool _starRatedOnly = false;
+  bool _pureVegOnly = false;
 
   @override
   void initState() {
@@ -81,19 +83,25 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   List<BranchModel> get _visibleBranches {
-    if (_filter == _RestaurantFilter.open) {
-      return _branches.where((b) => b.isOpen).toList();
+    Iterable<BranchModel> list = _branches;
+    if (_starRatedOnly) {
+      list = list.where((b) => b.isStarRated);
     }
+    if (_pureVegOnly) {
+      list = list.where((b) => b.isPureVeg);
+    }
+    if (_filter == _RestaurantFilter.open) {
+      list = list.where((b) => b.isOpen);
+    }
+    final result = list.toList();
     if (_filter == _RestaurantFilter.nearby) {
-      final sorted = List<BranchModel>.from(_branches);
-      sorted.sort((a, b) {
+      result.sort((a, b) {
         final da = a.distanceKm ?? double.infinity;
         final db = b.distanceKm ?? double.infinity;
         return da.compareTo(db);
       });
-      return sorted;
     }
-    return _branches;
+    return result;
   }
 
   CityModel? get _currentCity {
@@ -469,6 +477,54 @@ class _HomeScreenState extends State<HomeScreen> {
                     const SizedBox(height: 20),
                   ],
 
+                  // Two-Column Premium Filter Cards: Star Rated | Pure Veg
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 18),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: _buildBadgeFilterTile(
+                            label: 'Star Rated',
+                            subtitle: 'Top rated picks',
+                            accentColor: const Color(0xFFF59E0B),
+                            gradientStart: const Color(0xFFFFFBEB),
+                            gradientEnd: const Color(0xFFFFFFFF),
+                            activeGradientStart: const Color(0xFFFEF3C7),
+                            activeGradientEnd: const Color(0xFFFFFBEB),
+                            badgeRingColor: const Color(0xFFFACC15),
+                            icon: Icons.star_rounded,
+                            iconColor: const Color(0xFFFACC15),
+                            count: _branches.where((b) => b.isStarRated).length,
+                            active: _starRatedOnly,
+                            onTap: () => setState(
+                              () => _starRatedOnly = !_starRatedOnly,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: _buildBadgeFilterTile(
+                            label: 'Pure Veg',
+                            subtitle: '100% veg hotels',
+                            accentColor: const Color(0xFF16A34A),
+                            gradientStart: const Color(0xFFF0FDF4),
+                            gradientEnd: const Color(0xFFFFFFFF),
+                            activeGradientStart: const Color(0xFFDCFCE7),
+                            activeGradientEnd: const Color(0xFFF0FDF4),
+                            badgeRingColor: const Color(0xFF4ADE80),
+                            icon: Icons.eco_rounded,
+                            iconColor: const Color(0xFF4ADE80),
+                            count: _branches.where((b) => b.isPureVeg).length,
+                            active: _pureVegOnly,
+                            onTap: () => setState(
+                              () => _pureVegOnly = !_pureVegOnly,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+
                   // Popular Restaurants Header
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -606,6 +662,167 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildBadgeFilterTile({
+    required String label,
+    required String subtitle,
+    required Color accentColor,
+    required Color gradientStart,
+    required Color gradientEnd,
+    required Color activeGradientStart,
+    required Color activeGradientEnd,
+    required Color badgeRingColor,
+    required IconData icon,
+    required Color iconColor,
+    required int count,
+    required bool active,
+    required VoidCallback onTap,
+  }) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(18),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeOutCubic,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: active
+                  ? [activeGradientStart, activeGradientEnd]
+                  : [gradientStart, gradientEnd],
+            ),
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(
+              color: active
+                  ? accentColor
+                  : accentColor.withValues(alpha: 0.28),
+              width: active ? 2 : 1.2,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: active
+                    ? accentColor.withValues(alpha: 0.24)
+                    : const Color(0x0D000000),
+                blurRadius: active ? 14 : 10,
+                offset: const Offset(0, 4),
+              ),
+            ],
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 46,
+                height: 46,
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [Color(0xFF1F232C), Color(0xFF0A0B0E)],
+                  ),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: badgeRingColor.withValues(alpha: active ? 0.95 : 0.65),
+                    width: active ? 1.8 : 1.2,
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: badgeRingColor.withValues(alpha: active ? 0.35 : 0.16),
+                      blurRadius: 8,
+                      offset: const Offset(0, 2),
+                    ),
+                  ],
+                ),
+                alignment: Alignment.center,
+                child: Icon(
+                  icon,
+                  color: iconColor,
+                  size: 24,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w800,
+                              color: Color(0xFF111827),
+                              letterSpacing: -0.2,
+                              height: 1.15,
+                            ),
+                          ),
+                        ),
+                        if (active)
+                          Icon(
+                            Icons.check_circle_rounded,
+                            size: 16,
+                            color: accentColor,
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 3),
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            subtitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: active
+                                  ? accentColor.withValues(alpha: 0.9)
+                                  : const Color(0xFF6B7280),
+                              height: 1.1,
+                            ),
+                          ),
+                        ),
+                        if (!active && count > 0) ...[
+                          const SizedBox(width: 5),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 5.5,
+                              vertical: 1.5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: accentColor.withValues(alpha: 0.14),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Text(
+                              '$count',
+                              style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w800,
+                                color: accentColor,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

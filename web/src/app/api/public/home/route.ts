@@ -54,6 +54,8 @@ export async function GET(req: NextRequest) {
           phone: true,
           isOpen: true,
           overrideMode: true,
+          isStarRated: true,
+          isPureVeg: true,
           latitude: true,
           longitude: true,
           deliveryRadiusKm: true,

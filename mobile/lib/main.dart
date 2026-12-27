@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:geolocator/geolocator.dart';
 import 'package:material_ui/material_ui.dart';
 import 'screens/auth/login_screen.dart';
 import 'screens/location/location_permission_screen.dart';
@@ -42,13 +43,15 @@ class EatsquadCustomerApp extends StatefulWidget {
   State<EatsquadCustomerApp> createState() => _EatsquadCustomerAppState();
 }
 
-class _EatsquadCustomerAppState extends State<EatsquadCustomerApp> {
+class _EatsquadCustomerAppState extends State<EatsquadCustomerApp>
+    with WidgetsBindingObserver {
   bool _splashDone = false;
   Timer? _splashTimer;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _splashTimer = Timer(const Duration(milliseconds: 1400), () {
       if (mounted) {
         setState(() => _splashDone = true);
@@ -58,8 +61,33 @@ class _EatsquadCustomerAppState extends State<EatsquadCustomerApp> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _splashTimer?.cancel();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed &&
+        widget.authStore.isAuthenticated &&
+        widget.authStore.locationResolved) {
+      _verifyLocationStillAllowed();
+    }
+  }
+
+  Future<void> _verifyLocationStillAllowed() async {
+    try {
+      final serviceEnabled = await Geolocator.isLocationServiceEnabled();
+      final permission = await Geolocator.checkPermission();
+      final allowed = serviceEnabled &&
+          (permission == LocationPermission.always ||
+              permission == LocationPermission.whileInUse);
+      if (!allowed && mounted) {
+        widget.authStore.clearLocation();
+      }
+    } catch (_) {
+      // Ignore transient platform channel errors on resume.
+    }
   }
 
   @override

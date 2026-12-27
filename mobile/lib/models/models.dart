@@ -98,6 +98,8 @@ class BranchModel {
   final int perKmCharge;
   final List<OpeningHourSlot> openingHours;
   final List<String> matchedCategories;
+  final bool isStarRated;
+  final bool isPureVeg;
 
   const BranchModel({
     required this.id,
@@ -116,6 +118,8 @@ class BranchModel {
     this.perKmCharge = 15,
     this.openingHours = const [],
     this.matchedCategories = const [],
+    this.isStarRated = false,
+    this.isPureVeg = false,
   });
 
   factory BranchModel.fromJson(Map<String, dynamic> json) {
@@ -143,6 +147,8 @@ class BranchModel {
           .map(OpeningHourSlot.fromJson)
           .toList(),
       matchedCategories: rawCats.whereType<String>().toList(),
+      isStarRated: json['isStarRated'] == true,
+      isPureVeg: json['isPureVeg'] == true,
     );
   }
 }

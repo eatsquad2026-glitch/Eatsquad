@@ -50,6 +50,8 @@ const branchSchema = z.object({
   closedDays: z.array(WEEKDAY_ENUM).optional().nullable(),
   isServiceActive: z.boolean().default(true),
   isOpen: z.boolean().default(true),
+  isStarRated: z.boolean().default(false),
+  isPureVeg: z.boolean().default(false),
 });
 
 async function resolveCityId(cityId?: string, cityName?: string, perKmCharge = 15) {
@@ -107,6 +109,8 @@ export async function POST(req: NextRequest) {
             : Prisma.JsonNull,
         isServiceActive: data.isServiceActive,
         isOpen: data.isOpen,
+        isStarRated: data.isStarRated,
+        isPureVeg: data.isPureVeg,
       },
       include: { city: { select: { id: true, name: true } } },
     });

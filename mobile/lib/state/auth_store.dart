@@ -31,7 +31,8 @@ class AuthStore extends ChangeNotifier {
   String? get selectedCityId => _selectedCityId;
   double? get latitude => _latitude;
   double? get longitude => _longitude;
-  bool get locationResolved => _locationResolved;
+  bool get locationResolved =>
+      _locationResolved && _latitude != null && _longitude != null;
 
   Future<void> init() async {
     final prefs = await SharedPreferences.getInstance();
@@ -85,8 +86,11 @@ class AuthStore extends ChangeNotifier {
     notifyListeners();
   }
 
-  void skipLocation() {
-    _locationResolved = true;
+  void clearLocation() {
+    if (!_locationResolved && _latitude == null && _longitude == null) return;
+    _latitude = null;
+    _longitude = null;
+    _locationResolved = false;
     notifyListeners();
   }
 

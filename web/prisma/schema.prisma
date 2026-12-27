@@ -105,6 +105,8 @@ model Branch {
   isServiceActive  Boolean  @default(true) // Main Admin toggle
   isOpen          Boolean  @default(true) // Branch Admin live open/closed toggle
   overrideMode    String   @default("AUTO") // AUTO | FORCE_OPEN | FORCE_CLOSED
+  isStarRated     Boolean  @default(false)
+  isPureVeg       Boolean  @default(false)
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 

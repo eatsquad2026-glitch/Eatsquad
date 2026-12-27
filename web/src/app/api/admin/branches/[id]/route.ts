@@ -31,6 +31,8 @@ const updateBranchSchema = z.object({
   isServiceActive: z.boolean().optional(),
   isOpen: z.boolean().optional(),
   overrideMode: z.enum(['AUTO', 'FORCE_OPEN', 'FORCE_CLOSED']).optional(),
+  isStarRated: z.boolean().optional(),
+  isPureVeg: z.boolean().optional(),
 });
 
 export async function PATCH(
@@ -104,6 +106,8 @@ export async function PATCH(
               ? true
               : data.isOpen,
         overrideMode: data.overrideMode,
+        isStarRated: data.isStarRated,
+        isPureVeg: data.isPureVeg,
       },
       include: { city: { select: { id: true, name: true } } },
     });
