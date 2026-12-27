@@ -7,6 +7,7 @@ import '../../services/api_client.dart';
 import '../../state/auth_store.dart';
 import '../../state/cart_store.dart';
 import '../../theme/app_theme.dart';
+import '../location/delivery_location_picker_screen.dart';
 
 class CheckoutScreen extends StatefulWidget {
   final ApiClient api;
@@ -33,6 +34,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   String _addrLabel = 'Home';
   final _addrLineCtrl = TextEditingController();
   final _landmarkCtrl = TextEditingController();
+  double? _orderLat;
+  double? _orderLng;
+  bool _isCustomPin = false;
   String? _gpsMapsUrl;
   bool _saveForFuture = true;
 
@@ -49,9 +53,17 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   void initState() {
     super.initState();
     _phoneCtrl.text = widget.authStore.user?.phone ?? '';
+    _orderLat = widget.authStore.latitude;
+    _orderLng = widget.authStore.longitude;
+    _isCustomPin = widget.authStore.isCustomLocation;
     _loadAddresses();
-    // Attach cached/last-known GPS pin immediately, then refine non-blockingly
-    _useCurrentGpsLocation(forceFresh: false);
+    if (_isCustomPin && _orderLat != null && _orderLng != null) {
+      _addrLabel = 'Other';
+      _applyPinCoordinates(_orderLat!, _orderLng!, isCustom: true);
+    } else {
+      // Attach cached/last-known GPS pin immediately, then refine non-blockingly
+      _useCurrentGpsLocation(forceFresh: false);
+    }
   }
 
   @override
@@ -78,10 +90,25 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       if (!mounted) return;
       setState(() {
         _addresses = matching;
-        _selectedAddress = matching.isNotEmpty ? matching.first : null;
-        _addingDifferent = matching.isEmpty;
-        if (_selectedAddress != null && _phoneCtrl.text.trim().isEmpty) {
-          _phoneCtrl.text = _selectedAddress!.contactPhone;
+        if (_isCustomPin) {
+          _selectedAddress = null;
+          _addingDifferent = true;
+        } else {
+          _selectedAddress = matching.isNotEmpty ? matching.first : null;
+          _addingDifferent = matching.isEmpty;
+          if (_selectedAddress != null) {
+            if (_phoneCtrl.text.trim().isEmpty) {
+              _phoneCtrl.text = _selectedAddress!.contactPhone;
+            }
+            if (_selectedAddress!.latitude != null &&
+                _selectedAddress!.longitude != null) {
+              _orderLat = _selectedAddress!.latitude;
+              _orderLng = _selectedAddress!.longitude;
+              _gpsMapsUrl =
+                  'https://maps.google.com/?q=${_orderLat!.toStringAsFixed(6)},${_orderLng!.toStringAsFixed(6)}';
+              widget.cartStore.recalculateDeliveryCharges(_orderLat, _orderLng);
+            }
+          }
         }
         _loadingAddresses = false;
       });
@@ -94,6 +121,114 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         });
       }
     }
+  }
+
+  Future<void> _applyPinCoordinates(
+    double lat,
+    double lng, {
+    bool isCustom = false,
+    String? prefilledAddress,
+    String? prefilledLandmark,
+  }) async {
+    setState(() {
+      _orderLat = lat;
+      _orderLng = lng;
+      _isCustomPin = isCustom;
+      _gpsMapsUrl =
+          'https://maps.google.com/?q=${lat.toStringAsFixed(6)},${lng.toStringAsFixed(6)}';
+      if (prefilledAddress != null && prefilledAddress.trim().isNotEmpty) {
+        _addrLineCtrl.text = prefilledAddress.trim();
+      }
+      if (prefilledLandmark != null && prefilledLandmark.trim().isNotEmpty) {
+        _landmarkCtrl.text = prefilledLandmark.trim();
+      }
+    });
+    widget.cartStore.recalculateDeliveryCharges(lat, lng);
+
+    if (prefilledAddress != null && prefilledAddress.trim().isNotEmpty) {
+      return;
+    }
+
+    try {
+      final geo = await widget.api.get('/api/public/geocode?lat=$lat&lng=$lng');
+      if (!mounted) return;
+      setState(() {
+        final detectedLine = (geo['addressLine'] as String?) ?? '';
+        if ((isCustom || _addrLineCtrl.text.trim().isEmpty) &&
+            detectedLine.isNotEmpty) {
+          _addrLineCtrl.text = detectedLine;
+        }
+        final lm = (geo['landmark'] as String?) ?? '';
+        if ((isCustom || _landmarkCtrl.text.trim().isEmpty) && lm.isNotEmpty) {
+          _landmarkCtrl.text = lm;
+        }
+        final remoteUrl = geo['mapsUrl'] as String?;
+        if (remoteUrl != null && remoteUrl.isNotEmpty) {
+          _gpsMapsUrl = remoteUrl;
+        }
+      });
+    } catch (_) {
+      // Ignore reverse-geocode failure; coordinates & map URL are already attached.
+    }
+  }
+
+  Future<void> _openMapLocationPicker() async {
+    final initLat = _orderLat ?? widget.authStore.latitude ?? 11.1085;
+    final initLng = _orderLng ?? widget.authStore.longitude ?? 77.3411;
+
+    final picked = await Navigator.of(context).push<PickedDeliveryLocation>(
+      MaterialPageRoute(
+        builder: (_) => DeliveryLocationPickerScreen(
+          api: widget.api,
+          initialLatitude: initLat,
+          initialLongitude: initLng,
+          initialIsCustom: _isCustomPin,
+          title: 'Pick Delivery Pin',
+        ),
+      ),
+    );
+
+    if (picked == null || !mounted) return;
+
+    widget.authStore.setLocation(
+      picked.latitude,
+      picked.longitude,
+      label: picked.shortLabel,
+      isCustom: !picked.isCurrentGps,
+    );
+    widget.cartStore.recalculateDeliveryCharges(
+      picked.latitude,
+      picked.longitude,
+    );
+
+    if (picked.savedAddress != null) {
+      setState(() {
+        _selectedAddress = picked.savedAddress;
+        _addingDifferent = false;
+        _orderLat = picked.latitude;
+        _orderLng = picked.longitude;
+        _isCustomPin = true;
+        _gpsMapsUrl = picked.mapsUrl;
+        if (picked.savedAddress!.contactPhone.trim().isNotEmpty) {
+          _phoneCtrl.text = picked.savedAddress!.contactPhone;
+        }
+      });
+      return;
+    }
+
+    setState(() {
+      _addingDifferent = true;
+      _selectedAddress = null;
+      _orderLat = picked.latitude;
+      _orderLng = picked.longitude;
+      _isCustomPin = !picked.isCurrentGps;
+      _gpsMapsUrl = picked.mapsUrl;
+      if (!picked.isCurrentGps) {
+        _addrLabel = 'Other';
+      }
+      _addrLineCtrl.text = picked.addressLine;
+      _landmarkCtrl.text = picked.landmark;
+    });
   }
 
   Future<void> _useCurrentGpsLocation({bool forceFresh = false}) async {
@@ -138,17 +273,21 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
         lat = pos.latitude;
         lng = pos.longitude;
-        widget.authStore.setLocation(lat, lng);
+        widget.authStore.setLocation(lat, lng, isCustom: false);
       }
 
       // Attach Google Maps pin immediately without waiting for reverse-geocode
       if (mounted) {
         setState(() {
+          _orderLat = lat;
+          _orderLng = lng;
+          _isCustomPin = false;
           _gpsMapsUrl =
               'https://maps.google.com/?q=${lat!.toStringAsFixed(6)},${lng!.toStringAsFixed(6)}';
           _fetchingGps = false;
         });
       }
+      widget.cartStore.recalculateDeliveryCharges(lat, lng);
 
       // Reverse-geocode in background to fill street/landmark if blank
       final geo = await widget.api.get(
@@ -251,7 +390,19 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                         _selectedAddress = addr;
                         _addingDifferent = false;
                         _phoneCtrl.text = addr.contactPhone;
+                        if (addr.latitude != null && addr.longitude != null) {
+                          _orderLat = addr.latitude;
+                          _orderLng = addr.longitude;
+                          _gpsMapsUrl =
+                              'https://maps.google.com/?q=${addr.latitude!.toStringAsFixed(6)},${addr.longitude!.toStringAsFixed(6)}';
+                        }
                       });
+                      if (addr.latitude != null && addr.longitude != null) {
+                        widget.cartStore.recalculateDeliveryCharges(
+                          addr.latitude,
+                          addr.longitude,
+                        );
+                      }
                     },
                     leading: Icon(
                       selected
@@ -342,6 +493,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
     try {
       // Save address in parallel without delaying order placement
+      final finalLat = _orderLat ?? widget.authStore.latitude;
+      final finalLng = _orderLng ?? widget.authStore.longitude;
       if ((_addingDifferent || _selectedAddress == null) && _saveForFuture) {
         final addrLineToSave = _addrLineCtrl.text.trim();
         final landmarkToSave = _landmarkCtrl.text.trim();
@@ -353,7 +506,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 'addressLine': addrLineToSave,
                 'landmark': landmarkToSave.isEmpty ? null : landmarkToSave,
                 'contactPhone': phone,
-                'isDefault': true,
+                'latitude': finalLat,
+                'longitude': finalLng,
+                'isDefault': !_isCustomPin,
               })
               .then<void>((_) {}, onError: (_) {}),
         );
@@ -373,8 +528,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         'deliveryInstructions': instructionsParts.isEmpty
             ? null
             : instructionsParts.join(' | '),
-        'lat': widget.authStore.latitude,
-        'lng': widget.authStore.longitude,
+        'lat': finalLat,
+        'lng': finalLng,
         'orders': widget.cartStore.groups
             .map(
               (group) => {
@@ -456,9 +611,12 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final groupCount = widget.cartStore.groups.length;
+    return ListenableBuilder(
+      listenable: widget.cartStore,
+      builder: (context, _) {
+        final groupCount = widget.cartStore.groups.length;
 
-    return Scaffold(
+        return Scaffold(
       backgroundColor: const Color(0xFFF4F5F7),
       appBar: AppBar(
         backgroundColor: Colors.white,
@@ -630,7 +788,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 ),
                 const SizedBox(height: 14),
                 const Text(
-                  'Contact Phone *',
+                  'Recipient / Contact Phone *',
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
@@ -667,6 +825,90 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   decoration: _lightInputDecoration(
                     'e.g. Ring bell, call when outside...',
                   ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+
+          // Live Bill Summary (recalculates delivery fee when pin changes)
+          _lightCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Bill Summary',
+                  style: TextStyle(
+                    fontSize: 15.5,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF111827),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text(
+                      'Items Subtotal',
+                      style: TextStyle(fontSize: 13.5, color: Color(0xFF4B5563)),
+                    ),
+                    Text(
+                      '₹${widget.cartStore.subtotal}',
+                      style: const TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF111827),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      groupCount > 1
+                          ? 'Delivery Fee ($groupCount hotels • ₹20/km)'
+                          : 'Delivery Fee (distance × ₹20/km)',
+                      style: const TextStyle(
+                        fontSize: 13.5,
+                        color: Color(0xFF4B5563),
+                      ),
+                    ),
+                    Text(
+                      '₹${widget.cartStore.cityDeliveryCharge}',
+                      style: const TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFFB45309),
+                      ),
+                    ),
+                  ],
+                ),
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 10),
+                  child: Divider(height: 1, color: Color(0xFFE5E7EB)),
+                ),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text(
+                      'Total Payable',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xFF111827),
+                      ),
+                    ),
+                    Text(
+                      '₹${widget.cartStore.totalAmount}',
+                      style: const TextStyle(
+                        fontSize: 16.5,
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xFF111827),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -739,23 +981,73 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         ],
       ),
     );
+      },
+    );
   }
 
   Widget _buildGpsBanner() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        // Order for someone else / Pick on Map or Paste Link
         SizedBox(
           width: double.infinity,
-          height: 44,
+          height: 46,
+          child: OutlinedButton.icon(
+            onPressed: _openMapLocationPicker,
+            style: OutlinedButton.styleFrom(
+              backgroundColor: _isCustomPin
+                  ? const Color(0xFFEFF6FF)
+                  : const Color(0xFFF9FAFB),
+              foregroundColor: _isCustomPin
+                  ? const Color(0xFF1D4ED8)
+                  : const Color(0xFF111827),
+              side: BorderSide(
+                color: _isCustomPin
+                    ? const Color(0xFF60A5FA)
+                    : const Color(0xFFD1D5DB),
+                width: _isCustomPin ? 1.5 : 1,
+              ),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+            icon: Icon(
+              Icons.person_pin_circle_rounded,
+              size: 19,
+              color: _isCustomPin
+                  ? const Color(0xFF1D4ED8)
+                  : const Color(0xFFB45309),
+            ),
+            label: Text(
+              _isCustomPin
+                  ? 'Change Other Person\'s Pin / Paste Link'
+                  : 'Ordering for Someone Else? Pick Location',
+              style: const TextStyle(
+                fontWeight: FontWeight.w700,
+                fontSize: 13,
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
+        SizedBox(
+          width: double.infinity,
+          height: 42,
           child: OutlinedButton.icon(
             onPressed: _fetchingGps
                 ? null
                 : () => _useCurrentGpsLocation(forceFresh: true),
             style: OutlinedButton.styleFrom(
-              backgroundColor: const Color(0xFFFEF3C7),
+              backgroundColor: !_isCustomPin
+                  ? const Color(0xFFFEF3C7)
+                  : Colors.white,
               foregroundColor: const Color(0xFF92400E),
-              side: const BorderSide(color: Color(0xFFF59E0B)),
+              side: BorderSide(
+                color: !_isCustomPin
+                    ? const Color(0xFFF59E0B)
+                    : const Color(0xFFE5E7EB),
+              ),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),
               ),
@@ -769,13 +1061,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                       color: Color(0xFF92400E),
                     ),
                   )
-                : const Icon(Icons.my_location_rounded, size: 18),
+                : const Icon(Icons.my_location_rounded, size: 17),
             label: Text(
               _fetchingGps
                   ? 'Detecting Current GPS Location...'
-                  : (_gpsMapsUrl != null
-                      ? 'Refresh Current GPS Pin'
-                      : 'Share Current GPS Location'),
+                  : 'Use My Current GPS Location',
               style: const TextStyle(
                 fontWeight: FontWeight.w700,
                 fontSize: 13.5,

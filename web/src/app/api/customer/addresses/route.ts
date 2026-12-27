@@ -24,6 +24,8 @@ const addressSchema = z.object({
   addressLine: z.string().min(5).max(300),
   landmark: z.string().max(150).optional().nullable(),
   contactPhone: z.string().min(8).max(20),
+  latitude: z.number().finite().min(-90).max(90).optional().nullable(),
+  longitude: z.number().finite().min(-180).max(180).optional().nullable(),
   isDefault: z.boolean().optional(),
 });
 
@@ -49,6 +51,8 @@ export async function POST(req: NextRequest) {
             addressLine: data.addressLine.trim(),
             landmark: data.landmark?.trim() ?? null,
             contactPhone: data.contactPhone.trim(),
+            latitude: data.latitude ?? null,
+            longitude: data.longitude ?? null,
             isDefault: data.isDefault ?? false,
           },
           include: { city: { select: { id: true, name: true, deliveryCharge: true } } },

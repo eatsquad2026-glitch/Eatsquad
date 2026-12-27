@@ -162,3 +162,61 @@ export function extractCoordsFromMapsUrl(rawUrl: string): Coordinates | null {
 
   return null;
 }
+
+export interface NominatimAddress {
+  road?: string;
+  neighbourhood?: string;
+  suburb?: string;
+  city?: string;
+  town?: string;
+  village?: string;
+  state_district?: string;
+  state?: string;
+  postcode?: string;
+}
+
+export async function reverseGeocodeCoords(lat: number, lng: number) {
+  const mapsUrl = `https://maps.google.com/?q=${lat.toFixed(6)},${lng.toFixed(6)}`;
+  let addressLine = `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+  let landmark = '';
+
+  try {
+    const res = await fetch(
+      `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}`,
+      {
+        headers: {
+          'User-Agent': 'EatSquadApp/1.0 (https://eatsquad.org)',
+          'Accept-Language': 'en',
+        },
+        signal: AbortSignal.timeout(3000),
+      }
+    );
+    if (res.ok) {
+      const data = (await res.json()) as {
+        display_name?: string;
+        address?: NominatimAddress;
+      };
+      const a = data.address;
+      if (a) {
+        const parts = [
+          a.road,
+          a.neighbourhood || a.suburb,
+          a.city || a.town || a.village || a.state_district,
+          a.postcode,
+        ].filter(Boolean);
+        if (parts.length > 0) {
+          addressLine = parts.join(', ');
+        } else if (data.display_name) {
+          addressLine = data.display_name;
+        }
+        landmark = a.neighbourhood || a.suburb || '';
+      } else if (data.display_name) {
+        addressLine = data.display_name;
+      }
+    }
+  } catch {
+    // Fall back to coordinate string if reverse geocoder is unreachable
+  }
+
+  return { addressLine, landmark, mapsUrl, latitude: lat, longitude: lng };
+}

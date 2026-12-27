@@ -92,6 +92,8 @@ class BranchModel {
   final String phone;
   final bool isOpen;
   final CityModel? city;
+  final double? latitude;
+  final double? longitude;
   final double? distanceKm;
   final int? deliveryCharge;
   final double deliveryRadiusKm;
@@ -112,6 +114,8 @@ class BranchModel {
     required this.phone,
     required this.isOpen,
     this.city,
+    this.latitude,
+    this.longitude,
     this.distanceKm,
     this.deliveryCharge,
     this.deliveryRadiusKm = 5,
@@ -138,6 +142,8 @@ class BranchModel {
       city: json['city'] != null
           ? CityModel.fromJson(json['city'] as Map<String, dynamic>)
           : null,
+      latitude: (json['latitude'] as num?)?.toDouble(),
+      longitude: (json['longitude'] as num?)?.toDouble(),
       distanceKm: (json['distanceKm'] as num?)?.toDouble(),
       deliveryCharge: (json['deliveryCharge'] as num?)?.toInt(),
       deliveryRadiusKm: (json['deliveryRadiusKm'] as num?)?.toDouble() ?? 5,
@@ -218,6 +224,8 @@ class CustomerAddressModel {
   final String addressLine;
   final String? landmark;
   final String contactPhone;
+  final double? latitude;
+  final double? longitude;
   final bool isDefault;
 
   const CustomerAddressModel({
@@ -229,6 +237,8 @@ class CustomerAddressModel {
     required this.addressLine,
     this.landmark,
     required this.contactPhone,
+    this.latitude,
+    this.longitude,
     required this.isDefault,
   });
 
@@ -243,6 +253,8 @@ class CustomerAddressModel {
       addressLine: (json['addressLine'] as String?) ?? '',
       landmark: json['landmark'] as String?,
       contactPhone: (json['contactPhone'] as String?) ?? '',
+      latitude: (json['latitude'] as num?)?.toDouble(),
+      longitude: (json['longitude'] as num?)?.toDouble(),
       isDefault: (json['isDefault'] as bool?) ?? false,
     );
   }

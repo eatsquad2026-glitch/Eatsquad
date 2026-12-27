@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import '../models/models.dart';
 
@@ -137,6 +138,50 @@ class CartStore extends ChangeNotifier {
       _groups.remove(emptyBranchId);
     }
     notifyListeners();
+  }
+
+  /// Recalculates every restaurant group's delivery fee using Haversine distance
+  /// from [userLat],[userLng] to that restaurant's pin × perKmCharge, matching backend geo.ts.
+  void recalculateDeliveryCharges(double? userLat, double? userLng) {
+    if (userLat == null || userLng == null) return;
+    bool changed = false;
+    for (final group in _groups.values) {
+      final bLat = group.branch.latitude;
+      final bLng = group.branch.longitude;
+      if (bLat != null && bLng != null) {
+        final distKm = _haversineKm(userLat, userLng, bLat, bLng);
+        final rate = group.branch.perKmCharge > 0
+            ? group.branch.perKmCharge
+            : (group.branch.city?.deliveryCharge ?? 20);
+        final nextFee = math.max(0, (distKm * rate).round());
+        if (group.deliveryCharge != nextFee) {
+          group.deliveryCharge = nextFee;
+          changed = true;
+        }
+      }
+    }
+    if (changed) {
+      notifyListeners();
+    }
+  }
+
+  static double _haversineKm(
+    double lat1,
+    double lon1,
+    double lat2,
+    double lon2,
+  ) {
+    double toRad(double deg) => deg * math.pi / 180.0;
+    const r = 6371.0;
+    final dLat = toRad(lat2 - lat1);
+    final dLon = toRad(lon2 - lon1);
+    final a = math.sin(dLat / 2) * math.sin(dLat / 2) +
+        math.cos(toRad(lat1)) *
+            math.cos(toRad(lat2)) *
+            math.sin(dLon / 2) *
+            math.sin(dLon / 2);
+    final c = 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a));
+    return r * c;
   }
 
   void clearBranch(String branchId) {

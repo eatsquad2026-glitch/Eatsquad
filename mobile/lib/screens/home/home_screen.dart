@@ -6,6 +6,7 @@ import '../../state/auth_store.dart';
 import '../../state/cart_store.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common_widgets.dart';
+import '../location/delivery_location_picker_screen.dart';
 import 'branch_menu_screen.dart';
 
 enum _RestaurantFilter { all, open, nearby }
@@ -227,6 +228,35 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  Future<void> _openLocationPicker() async {
+    final initLat = widget.authStore.latitude ?? 11.1085;
+    final initLng = widget.authStore.longitude ?? 77.3411;
+
+    final picked = await Navigator.of(context).push<PickedDeliveryLocation>(
+      MaterialPageRoute(
+        builder: (_) => DeliveryLocationPickerScreen(
+          api: widget.api,
+          initialLatitude: initLat,
+          initialLongitude: initLng,
+          initialIsCustom: widget.authStore.isCustomLocation,
+        ),
+      ),
+    );
+
+    if (picked == null || !mounted) return;
+    widget.authStore.setLocation(
+      picked.latitude,
+      picked.longitude,
+      label: picked.shortLabel,
+      isCustom: !picked.isCurrentGps,
+    );
+    widget.cartStore.recalculateDeliveryCharges(
+      picked.latitude,
+      picked.longitude,
+    );
+    await _fetchHome();
+  }
+
   @override
   Widget build(BuildContext context) {
     final topPad = MediaQuery.of(context).padding.top;
@@ -329,7 +359,111 @@ class _HomeScreenState extends State<HomeScreen> {
                       filterQuality: FilterQuality.high,
                     ),
                   ),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 14),
+                  // Tappable Delivering-To Bar (Current GPS or Someone Else's Location)
+                  ListenableBuilder(
+                    listenable: widget.authStore,
+                    builder: (context, _) {
+                      final isCustom = widget.authStore.isCustomLocation;
+                      final locLabel = widget.authStore.deliveryLabel ??
+                          'Current GPS Location';
+                      return Material(
+                        color: const Color(0xFF1A1E27),
+                        borderRadius: BorderRadius.circular(14),
+                        child: InkWell(
+                          onTap: _openLocationPicker,
+                          borderRadius: BorderRadius.circular(14),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 9,
+                            ),
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(
+                                color: isCustom
+                                    ? _gold.withValues(alpha: 0.7)
+                                    : const Color(0xFF2B3140),
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  isCustom
+                                      ? Icons.person_pin_circle_rounded
+                                      : Icons.my_location_rounded,
+                                  color: _gold,
+                                  size: 18,
+                                ),
+                                const SizedBox(width: 9),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        isCustom
+                                            ? 'ORDERING FOR ANOTHER LOCATION'
+                                            : 'DELIVERING TO',
+                                        style: const TextStyle(
+                                          color: Color(0xFF9CA3AF),
+                                          fontSize: 9.5,
+                                          fontWeight: FontWeight.w800,
+                                          letterSpacing: 0.6,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 1),
+                                      Text(
+                                        locLabel,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 9,
+                                    vertical: 4,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: _gold.withValues(alpha: 0.16),
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  child: const Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        'Change',
+                                        style: TextStyle(
+                                          color: _gold,
+                                          fontSize: 11.5,
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                      ),
+                                      SizedBox(width: 2),
+                                      Icon(
+                                        Icons.keyboard_arrow_down_rounded,
+                                        color: _gold,
+                                        size: 15,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                  const SizedBox(height: 16),
                   RichText(
                     text: const TextSpan(
                       style: TextStyle(

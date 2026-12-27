@@ -20,6 +20,8 @@ class AuthStore extends ChangeNotifier {
   bool _googleInitialized = false;
   double? _latitude;
   double? _longitude;
+  String? _deliveryLabel;
+  bool _isCustomLocation = false;
   bool _locationResolved = false;
 
   AuthStore({required this.api});
@@ -31,6 +33,8 @@ class AuthStore extends ChangeNotifier {
   String? get selectedCityId => _selectedCityId;
   double? get latitude => _latitude;
   double? get longitude => _longitude;
+  String? get deliveryLabel => _deliveryLabel;
+  bool get isCustomLocation => _isCustomLocation;
   bool get locationResolved =>
       _locationResolved && _latitude != null && _longitude != null;
 
@@ -79,9 +83,20 @@ class AuthStore extends ChangeNotifier {
     notifyListeners();
   }
 
-  void setLocation(double lat, double lng) {
+  void setLocation(
+    double lat,
+    double lng, {
+    String? label,
+    bool isCustom = false,
+  }) {
     _latitude = lat;
     _longitude = lng;
+    if (label != null && label.trim().isNotEmpty) {
+      _deliveryLabel = label.trim();
+    } else if (!isCustom) {
+      _deliveryLabel = 'Current GPS Location';
+    }
+    _isCustomLocation = isCustom;
     _locationResolved = true;
     notifyListeners();
   }
@@ -90,6 +105,8 @@ class AuthStore extends ChangeNotifier {
     if (!_locationResolved && _latitude == null && _longitude == null) return;
     _latitude = null;
     _longitude = null;
+    _deliveryLabel = null;
+    _isCustomLocation = false;
     _locationResolved = false;
     notifyListeners();
   }
