@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { Loader2 } from 'lucide-react';
 import { StatusBadge } from '@/components/StatusBadge';
 import { KpiCardSkeleton } from '@/components/Skeleton';
 import { apiFetch } from '@/lib/client-api';
@@ -36,6 +37,7 @@ interface BranchDashboardData {
 
 export default function BranchDashboardPage() {
   const [data, setData] = useState<BranchDashboardData | null>(null);
+  const [busyMode, setBusyMode] = useState<string | null>(null);
 
   const loadDashboard = async () => {
     const res = await apiFetch<BranchDashboardData>('/api/branch/dashboard');
@@ -57,12 +59,17 @@ export default function BranchDashboardPage() {
   const setOverrideMode = async (
     overrideMode: 'AUTO' | 'FORCE_OPEN' | 'FORCE_CLOSED'
   ) => {
-    if (!data) return;
-    await apiFetch('/api/branch/status', {
-      method: 'PATCH',
-      body: JSON.stringify({ overrideMode }),
-    });
-    await loadDashboard();
+    if (!data || busyMode) return;
+    setBusyMode(overrideMode);
+    try {
+      await apiFetch('/api/branch/status', {
+        method: 'PATCH',
+        body: JSON.stringify({ overrideMode }),
+      });
+      await loadDashboard();
+    } finally {
+      setBusyMode(null);
+    }
   };
 
   return (
@@ -105,11 +112,13 @@ export default function BranchDashboardPage() {
                   <button
                     key={opt.key}
                     type="button"
+                    disabled={busyMode !== null}
                     onClick={() => setOverrideMode(opt.key)}
-                    className={`flex-1 rounded-lg px-3.5 py-2 text-xs font-bold transition sm:flex-initial ${
+                    className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-bold transition disabled:cursor-not-allowed disabled:opacity-60 sm:flex-initial ${
                       active ? activeCls : 'text-slate-600 hover:text-slate-900'
                     }`}
                   >
+                    {busyMode === opt.key && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                     {opt.label}
                   </button>
                 );

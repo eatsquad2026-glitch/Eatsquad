@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Eye, EyeOff, Plus, Tag, Trash2, X } from 'lucide-react';
+import { Eye, EyeOff, Loader2, Plus, Tag, Trash2, X } from 'lucide-react';
 import { ImageUploader } from '@/components/ImageUploader';
 import { apiFetch } from '@/lib/client-api';
 
@@ -27,6 +27,7 @@ export default function MainAdminOffersPage() {
   const [sortOrder, setSortOrder] = useState('0');
   const [isActive, setIsActive] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [busyBannerKey, setBusyBannerKey] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const loadData = async () => {
@@ -95,6 +96,9 @@ export default function MainAdminOffersPage() {
   };
 
   const toggleActive = async (banner: OfferBanner) => {
+    const key = `${banner.id}:toggle`;
+    if (busyBannerKey) return;
+    setBusyBannerKey(key);
     setError(null);
     try {
       await apiFetch('/api/admin/banners', {
@@ -104,11 +108,16 @@ export default function MainAdminOffersPage() {
       await loadData();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to update offer');
+    } finally {
+      setBusyBannerKey(null);
     }
   };
 
   const handleDelete = async (id: string) => {
     if (!confirm('Delete this offer banner?')) return;
+    const key = `${id}:delete`;
+    if (busyBannerKey) return;
+    setBusyBannerKey(key);
     setError(null);
     try {
       await apiFetch(`/api/admin/banners?id=${encodeURIComponent(id)}`, {
@@ -117,6 +126,8 @@ export default function MainAdminOffersPage() {
       await loadData();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to delete offer');
+    } finally {
+      setBusyBannerKey(null);
     }
   };
 
@@ -299,28 +310,35 @@ export default function MainAdminOffersPage() {
                 <div className="flex shrink-0 items-center gap-1.5">
                   <button
                     type="button"
+                    disabled={busyBannerKey?.startsWith(`${banner.id}:`) ?? false}
                     onClick={() => toggleActive(banner)}
-                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-60"
                   >
-                    {banner.isActive ? (
-                      <>
-                        <EyeOff className="h-3.5 w-3.5" />
-                        Hide
-                      </>
+                    {busyBannerKey === `${banner.id}:toggle` ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : banner.isActive ? (
+                      <EyeOff className="h-3.5 w-3.5" />
                     ) : (
-                      <>
-                        <Eye className="h-3.5 w-3.5" />
-                        Show
-                      </>
+                      <Eye className="h-3.5 w-3.5" />
                     )}
+                    {busyBannerKey === `${banner.id}:toggle`
+                      ? 'Saving...'
+                      : banner.isActive
+                        ? 'Hide'
+                        : 'Show'}
                   </button>
                   <button
                     type="button"
+                    disabled={busyBannerKey?.startsWith(`${banner.id}:`) ?? false}
                     onClick={() => handleDelete(banner.id)}
-                    className="rounded-lg border border-rose-200 bg-rose-50 p-1.5 text-rose-600 hover:bg-rose-100"
+                    className="rounded-lg border border-rose-200 bg-rose-50 p-1.5 text-rose-600 hover:bg-rose-100 disabled:cursor-not-allowed disabled:opacity-60"
                     title="Delete banner"
                   >
-                    <Trash2 className="h-3.5 w-3.5" />
+                    {busyBannerKey === `${banner.id}:delete` ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Trash2 className="h-3.5 w-3.5" />
+                    )}
                   </button>
                 </div>
               </div>

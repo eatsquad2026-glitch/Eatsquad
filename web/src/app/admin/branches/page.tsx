@@ -122,6 +122,7 @@ export default function MainAdminBranchesPage() {
   const [resetPasswordValue, setResetPasswordValue] = useState('');
 
   const [saving, setSaving] = useState(false);
+  const [busyBranchKey, setBusyBranchKey] = useState<string | null>(null);
 
   const loadData = async () => {
     const bRes = await apiFetch<{ branches: Branch[] }>('/api/admin/branches');
@@ -353,17 +354,27 @@ export default function MainAdminBranchesPage() {
   };
 
   const toggleBranchService = async (branch: Branch) => {
-    await apiFetch(`/api/admin/branches/${branch.id}`, {
-      method: 'PATCH',
-      body: JSON.stringify({ isServiceActive: !branch.isServiceActive }),
-    });
-    await loadData();
+    const key = `${branch.id}:service`;
+    if (busyBranchKey) return;
+    setBusyBranchKey(key);
+    try {
+      await apiFetch(`/api/admin/branches/${branch.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ isServiceActive: !branch.isServiceActive }),
+      });
+      await loadData();
+    } finally {
+      setBusyBranchKey(null);
+    }
   };
 
   const setBranchOverrideMode = async (
     branch: Branch,
     overrideMode: 'AUTO' | 'FORCE_OPEN' | 'FORCE_CLOSED'
   ) => {
+    const key = `${branch.id}:${overrideMode}`;
+    if (busyBranchKey) return;
+    setBusyBranchKey(key);
     setError(null);
     try {
       await apiFetch(`/api/admin/branches/${branch.id}`, {
@@ -380,6 +391,8 @@ export default function MainAdminBranchesPage() {
       );
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to update branch status');
+    } finally {
+      setBusyBranchKey(null);
     }
   };
 
@@ -387,6 +400,9 @@ export default function MainAdminBranchesPage() {
     branch: Branch,
     field: 'isStarRated' | 'isPureVeg'
   ) => {
+    const key = `${branch.id}:${field}`;
+    if (busyBranchKey) return;
+    setBusyBranchKey(key);
     setError(null);
     const nextValue = !branch[field];
     try {
@@ -397,6 +413,8 @@ export default function MainAdminBranchesPage() {
       await loadData();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to update restaurant tag');
+    } finally {
+      setBusyBranchKey(null);
     }
   };
 
@@ -704,11 +722,15 @@ export default function MainAdminBranchesPage() {
                         <button
                           key={opt.key}
                           type="button"
+                          disabled={busyBranchKey?.startsWith(`${branch.id}:`) ?? false}
                           onClick={() => setBranchOverrideMode(branch, opt.key)}
-                          className={`h-full rounded-lg px-3 text-xs font-bold whitespace-nowrap transition ${
+                          className={`inline-flex h-full items-center gap-1 rounded-lg px-3 text-xs font-bold whitespace-nowrap transition disabled:cursor-not-allowed disabled:opacity-60 ${
                             active ? activeCls : 'text-slate-600 hover:text-slate-900'
                           }`}
                         >
+                          {busyBranchKey === `${branch.id}:${opt.key}` && (
+                            <Loader2 className="h-3 w-3 animate-spin" />
+                          )}
                           {opt.label}
                         </button>
                       );
@@ -717,30 +739,39 @@ export default function MainAdminBranchesPage() {
 
                   <button
                     type="button"
+                    disabled={busyBranchKey?.startsWith(`${branch.id}:`) ?? false}
                     onClick={() => toggleBranchBadge(branch, 'isStarRated')}
-                    className={`inline-flex h-9 items-center gap-1 rounded-xl border px-3 text-xs font-semibold whitespace-nowrap transition ${
+                    className={`inline-flex h-9 items-center gap-1 rounded-xl border px-3 text-xs font-semibold whitespace-nowrap transition disabled:cursor-not-allowed disabled:opacity-60 ${
                       branch.isStarRated
                         ? 'border-amber-300 bg-amber-100 text-amber-900'
                         : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
                     }`}
                   >
+                    {busyBranchKey === `${branch.id}:isStarRated` && (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    )}
                     {branch.isStarRated ? '★ Star Rated' : '☆ Star Rated'}
                   </button>
 
                   <button
                     type="button"
+                    disabled={busyBranchKey?.startsWith(`${branch.id}:`) ?? false}
                     onClick={() => toggleBranchBadge(branch, 'isPureVeg')}
-                    className={`inline-flex h-9 items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold whitespace-nowrap transition ${
+                    className={`inline-flex h-9 items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold whitespace-nowrap transition disabled:cursor-not-allowed disabled:opacity-60 ${
                       branch.isPureVeg
                         ? 'border-emerald-300 bg-emerald-100 text-emerald-800'
                         : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
                     }`}
                   >
-                    <span
-                      className={`h-2 w-2 rounded-full ${
-                        branch.isPureVeg ? 'bg-emerald-600' : 'bg-slate-300'
-                      }`}
-                    />
+                    {busyBranchKey === `${branch.id}:isPureVeg` ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <span
+                        className={`h-2 w-2 rounded-full ${
+                          branch.isPureVeg ? 'bg-emerald-600' : 'bg-slate-300'
+                        }`}
+                      />
+                    )}
                     Pure Veg
                   </button>
                 </div>
@@ -749,13 +780,17 @@ export default function MainAdminBranchesPage() {
                 <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
+                    disabled={busyBranchKey?.startsWith(`${branch.id}:`) ?? false}
                     onClick={() => toggleBranchService(branch)}
-                    className={`inline-flex h-9 items-center rounded-xl border px-3 text-xs font-semibold whitespace-nowrap transition ${
+                    className={`inline-flex h-9 items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold whitespace-nowrap transition disabled:cursor-not-allowed disabled:opacity-60 ${
                       branch.isServiceActive
                         ? 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
                         : 'border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100'
                     }`}
                   >
+                    {busyBranchKey === `${branch.id}:service` && (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    )}
                     {branch.isServiceActive ? 'Service Active' : 'Deactivated'}
                   </button>
                   <button

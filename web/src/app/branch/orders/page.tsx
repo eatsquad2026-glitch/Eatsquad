@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { Check, Copy, MessageCircle } from 'lucide-react';
+import { Check, Copy, Loader2, MessageCircle } from 'lucide-react';
 import { StatusBadge } from '@/components/StatusBadge';
 import { OrderCardSkeleton } from '@/components/Skeleton';
 import {
@@ -32,6 +32,7 @@ export default function BranchOrdersPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [busyActionKey, setBusyActionKey] = useState<string | null>(null);
 
   const handleCopyMessage = async (orderId: string, message: string) => {
     try {
@@ -70,6 +71,9 @@ export default function BranchOrdersPage() {
   }, [statusFilter]);
 
   const updateOrder = async (id: string, payload: Record<string, string>) => {
+    const actionKey = `${id}:${payload.status ?? payload.paymentStatus ?? 'update'}`;
+    if (busyActionKey) return;
+    setBusyActionKey(actionKey);
     setError(null);
     try {
       await apiFetch(`/api/branch/orders/${id}`, {
@@ -79,6 +83,8 @@ export default function BranchOrdersPage() {
       await loadOrders();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Update failed');
+    } finally {
+      setBusyActionKey(null);
     }
   };
 
@@ -184,64 +190,92 @@ export default function BranchOrdersPage() {
                     <>
                       <button
                         type="button"
+                        disabled={busyActionKey?.startsWith(`${order.id}:`) ?? false}
                         onClick={() => updateOrder(order.id, { status: 'CONFIRMED' })}
-                        className="rounded-lg bg-amber-400 px-3.5 py-2 text-xs font-bold text-slate-950 hover:bg-amber-500 sm:py-1.5"
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-amber-400 px-3.5 py-2 text-xs font-bold text-slate-950 hover:bg-amber-500 disabled:cursor-not-allowed disabled:opacity-60 sm:py-1.5"
                       >
-                        Accept Order
+                        {busyActionKey === `${order.id}:CONFIRMED` && (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        )}
+                        {busyActionKey === `${order.id}:CONFIRMED` ? 'Confirming...' : 'Confirm Order'}
                       </button>
                       <button
                         type="button"
+                        disabled={busyActionKey?.startsWith(`${order.id}:`) ?? false}
                         onClick={() => updateOrder(order.id, { status: 'REJECTED', reason: 'Rejected by branch' })}
-                        className="rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-semibold text-rose-700 sm:py-1.5"
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-semibold text-rose-700 disabled:cursor-not-allowed disabled:opacity-60 sm:py-1.5"
                       >
-                        Reject
+                        {busyActionKey === `${order.id}:REJECTED` && (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        )}
+                        {busyActionKey === `${order.id}:REJECTED` ? 'Rejecting...' : 'Reject'}
                       </button>
                     </>
                   )}
                   {order.status === 'CONFIRMED' && (
                     <button
                       type="button"
+                      disabled={busyActionKey?.startsWith(`${order.id}:`) ?? false}
                       onClick={() => updateOrder(order.id, { status: 'PREPARING' })}
-                      className="rounded-lg bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white sm:py-1.5"
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60 sm:py-1.5"
                     >
-                      Start Preparing
+                      {busyActionKey === `${order.id}:PREPARING` && (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      )}
+                      {busyActionKey === `${order.id}:PREPARING` ? 'Updating...' : 'Start Preparing'}
                     </button>
                   )}
                   {order.status === 'PREPARING' && (
                     <button
                       type="button"
+                      disabled={busyActionKey?.startsWith(`${order.id}:`) ?? false}
                       onClick={() => updateOrder(order.id, { status: 'READY_FOR_DELIVERY' })}
-                      className="rounded-lg bg-purple-600 px-3.5 py-2 text-xs font-semibold text-white sm:py-1.5"
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-purple-600 px-3.5 py-2 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60 sm:py-1.5"
                     >
-                      Ready for Delivery
+                      {busyActionKey === `${order.id}:READY_FOR_DELIVERY` && (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      )}
+                      {busyActionKey === `${order.id}:READY_FOR_DELIVERY` ? 'Updating...' : 'Ready for Delivery'}
                     </button>
                   )}
                   {order.status === 'READY_FOR_DELIVERY' && (
                     <button
                       type="button"
+                      disabled={busyActionKey?.startsWith(`${order.id}:`) ?? false}
                       onClick={() => updateOrder(order.id, { status: 'OUT_FOR_DELIVERY' })}
-                      className="rounded-lg bg-cyan-600 px-3.5 py-2 text-xs font-semibold text-white sm:py-1.5"
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-cyan-600 px-3.5 py-2 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60 sm:py-1.5"
                     >
-                      Out for Delivery
+                      {busyActionKey === `${order.id}:OUT_FOR_DELIVERY` && (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      )}
+                      {busyActionKey === `${order.id}:OUT_FOR_DELIVERY` ? 'Updating...' : 'Out for Delivery'}
                     </button>
                   )}
                   {order.status === 'OUT_FOR_DELIVERY' && (
                     <button
                       type="button"
+                      disabled={busyActionKey?.startsWith(`${order.id}:`) ?? false}
                       onClick={() => updateOrder(order.id, { status: 'DELIVERED' })}
-                      className="rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white sm:py-1.5"
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60 sm:py-1.5"
                     >
-                      Mark Delivered
+                      {busyActionKey === `${order.id}:DELIVERED` && (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      )}
+                      {busyActionKey === `${order.id}:DELIVERED` ? 'Updating...' : 'Mark Delivered'}
                     </button>
                   )}
                   {order.paymentStatus === 'PENDING' &&
                     !['REJECTED', 'CANCELLED'].includes(order.status) && (
                       <button
                         type="button"
+                        disabled={busyActionKey?.startsWith(`${order.id}:`) ?? false}
                         onClick={() => updateOrder(order.id, { paymentStatus: 'COLLECTED' })}
-                        className="rounded-lg border border-emerald-300 bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-800 sm:py-1.5"
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-800 disabled:cursor-not-allowed disabled:opacity-60 sm:py-1.5"
                       >
-                        Confirm COD Cash Collected
+                        {busyActionKey === `${order.id}:COLLECTED` && (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        )}
+                        {busyActionKey === `${order.id}:COLLECTED` ? 'Saving...' : 'Confirm COD Cash Collected'}
                       </button>
                     )}
 

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import { Loader2 } from 'lucide-react';
 import { PasswordInput } from '@/components/PasswordInput';
 import { ImageUploader } from '@/components/ImageUploader';
 import { apiFetch } from '@/lib/client-api';
@@ -27,6 +28,8 @@ export default function MainAdminSettingsPage() {
   const [settings, setSettings] = useState<Settings | null>(null);
   const [banners, setBanners] = useState<Banner[]>([]);
   const [loading, setLoading] = useState(true);
+  const [savingSettings, setSavingSettings] = useState(false);
+  const [pausingApp, setPausingApp] = useState(false);
   const [bannerTitle, setBannerTitle] = useState('');
   const [bannerUrl, setBannerUrl] = useState('');
   const [bannerError, setBannerError] = useState<string | null>(null);
@@ -61,13 +64,18 @@ export default function MainAdminSettingsPage() {
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!settings) return;
+    if (!settings || savingSettings) return;
+    setSavingSettings(true);
     setSavedMsg(null);
-    await apiFetch('/api/admin/settings', {
-      method: 'PATCH',
-      body: JSON.stringify(settings),
-    });
-    setSavedMsg('Platform settings saved.');
+    try {
+      await apiFetch('/api/admin/settings', {
+        method: 'PATCH',
+        body: JSON.stringify(settings),
+      });
+      setSavedMsg('Platform settings saved.');
+    } finally {
+      setSavingSettings(false);
+    }
   };
 
   const handleAddBanner = async (e: React.FormEvent) => {
@@ -173,11 +181,14 @@ export default function MainAdminSettingsPage() {
               </div>
               <button
                 type="button"
+                disabled={pausingApp}
                 onClick={async () => {
+                  if (pausingApp) return;
                   const next = !settings.isAppDown;
                   const defaultMsg =
                     'We are temporarily closed for maintenance. Please check back shortly.';
                   const prevSettings = settings;
+                  setPausingApp(true);
                   setSavedMsg(null);
                   setSettings({
                     ...settings,
@@ -204,15 +215,22 @@ export default function MainAdminSettingsPage() {
                         ? err.message
                         : 'Failed to update app status'
                     );
+                  } finally {
+                    setPausingApp(false);
                   }
                 }}
-                className={`w-full shrink-0 rounded-xl px-4 py-2.5 text-xs font-bold text-white shadow-2xs transition sm:w-auto ${
+                className={`inline-flex w-full shrink-0 items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-bold text-white shadow-2xs transition disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto ${
                   settings.isAppDown
                     ? 'bg-emerald-600 hover:bg-emerald-700'
                     : 'bg-rose-600 hover:bg-rose-700'
                 }`}
               >
-                {settings.isAppDown ? 'Bring App Back Online' : 'Pause App Temporarily'}
+                {pausingApp && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                {pausingApp
+                  ? 'Updating...'
+                  : settings.isAppDown
+                    ? 'Bring App Back Online'
+                    : 'Pause App Temporarily'}
               </button>
             </div>
           </div>
@@ -276,8 +294,13 @@ export default function MainAdminSettingsPage() {
               />
             </div>
 
-            <button className="w-full rounded-lg bg-amber-400 px-5 py-2.5 text-sm font-bold text-slate-950 hover:bg-amber-500 sm:w-auto">
-              Save Settings
+            <button
+              type="submit"
+              disabled={savingSettings}
+              className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-amber-400 px-5 py-2.5 text-sm font-bold text-slate-950 hover:bg-amber-500 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
+            >
+              {savingSettings && <Loader2 className="h-4 w-4 animate-spin" />}
+              {savingSettings ? 'Saving...' : 'Save Settings'}
             </button>
           </form>
         )}
