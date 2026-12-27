@@ -4,7 +4,12 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Check, Copy, MessageCircle } from 'lucide-react';
 import { StatusBadge } from '@/components/StatusBadge';
 import { OrderCardSkeleton } from '@/components/Skeleton';
-import { apiFetch, formatWhatsAppMessage, formatWhatsAppShareUrl } from '@/lib/client-api';
+import {
+  apiFetch,
+  formatWhatsAppMessage,
+  formatWhatsAppShareUrl,
+  parseDeliveryInstructions,
+} from '@/lib/client-api';
 
 interface BranchOrder {
   id: string;
@@ -132,6 +137,9 @@ export default function BranchOrdersPage() {
             const waMessage = formatWhatsAppMessage(waPayload);
             const waUrl = formatWhatsAppShareUrl(waPayload);
             const isCopied = copiedId === order.id;
+            const parsedNotes = parseDeliveryInstructions(
+              order.deliveryInstructions
+            );
 
             return (
               <div key={order.id} className="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs sm:p-5">
@@ -141,13 +149,18 @@ export default function BranchOrdersPage() {
                       <span className="text-base font-bold text-slate-900">{order.orderCode}</span>
                       <StatusBadge status={order.status} />
                       <StatusBadge status={order.paymentStatus} />
+                      {parsedNotes.payMode && (
+                        <span className="rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-700">
+                          {parsedNotes.payMode}
+                        </span>
+                      )}
                     </div>
                     <div className="mt-1 text-sm text-slate-700">
                       {order.customer.name} · {order.contactPhone}
                     </div>
                     <div className="mt-0.5 text-xs text-slate-500">
                       {order.deliveryAddress}
-                      {order.deliveryInstructions ? ` · Note: ${order.deliveryInstructions}` : ''}
+                      {parsedNotes.cleanNotes ? ` · Note: ${parsedNotes.cleanNotes}` : ''}
                     </div>
                   </div>
                   <div className="flex items-center justify-between border-t border-slate-100 pt-2 sm:block sm:border-t-0 sm:pt-0 sm:text-right">

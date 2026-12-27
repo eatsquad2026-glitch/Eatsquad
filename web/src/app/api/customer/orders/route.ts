@@ -44,7 +44,7 @@ const singleOrderSchema = z.object({
   cityId: z.string().min(1),
   deliveryAddress: z.string().min(5).max(400),
   contactPhone: z.string().min(8).max(20),
-  deliveryInstructions: z.string().max(300).optional().nullable(),
+  deliveryInstructions: z.string().max(600).optional().nullable(),
   lat: z.number().finite().min(-90).max(90).optional().nullable(),
   lng: z.number().finite().min(-180).max(180).optional().nullable(),
   items: z.array(orderItemSchema).min(1),
@@ -53,7 +53,7 @@ const singleOrderSchema = z.object({
 const batchOrderSchema = z.object({
   deliveryAddress: z.string().min(5).max(400),
   contactPhone: z.string().min(8).max(20),
-  deliveryInstructions: z.string().max(300).optional().nullable(),
+  deliveryInstructions: z.string().max(600).optional().nullable(),
   lat: z.number().finite().min(-90).max(90).optional().nullable(),
   lng: z.number().finite().min(-180).max(180).optional().nullable(),
   orders: z

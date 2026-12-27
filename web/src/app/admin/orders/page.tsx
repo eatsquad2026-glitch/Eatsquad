@@ -10,6 +10,7 @@ import {
   formatGroupedWhatsAppShareUrl,
   formatWhatsAppMessage,
   formatWhatsAppShareUrl,
+  parseDeliveryInstructions,
 } from '@/lib/client-api';
 
 interface OrderRecord {
@@ -331,6 +332,9 @@ export default function MainAdminOrdersPage() {
 
           if (isMulti) {
             const first = group.orders[0];
+            const firstParsed = parseDeliveryInstructions(
+              first.deliveryInstructions
+            );
             const grandTotal = group.orders.reduce((sum, o) => sum + o.totalAmount, 0);
             const groupedPayload = {
               groupCode: group.groupCode!,
@@ -364,6 +368,11 @@ export default function MainAdminOrdersPage() {
                       <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700">
                         {group.orders.length} Hotels Combined
                       </span>
+                      {firstParsed.payMode && (
+                        <span className="rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-700">
+                          {firstParsed.payMode}
+                        </span>
+                      )}
                     </div>
                     <div className="mt-1.5 text-sm text-slate-700">
                       <span className="font-semibold text-slate-900">{first.customer.name}</span> (
@@ -371,7 +380,7 @@ export default function MainAdminOrdersPage() {
                     </div>
                     <div className="mt-0.5 text-xs text-slate-500">
                       Address: {first.deliveryAddress}
-                      {first.deliveryInstructions ? ` · Note: ${first.deliveryInstructions}` : ''}
+                      {firstParsed.cleanNotes ? ` · Note: ${firstParsed.cleanNotes}` : ''}
                     </div>
                   </div>
                   <div className="flex items-center justify-between border-t border-slate-100 pt-2 sm:block sm:border-t-0 sm:pt-0 sm:text-right">
@@ -459,6 +468,9 @@ export default function MainAdminOrdersPage() {
 
           // Single-Hotel Order Card
           const order = group.orders[0];
+          const parsedNotes = parseDeliveryInstructions(
+            order.deliveryInstructions
+          );
           const waPayload = {
             orderCode: order.orderCode,
             branchName: order.branch.name,
@@ -483,6 +495,11 @@ export default function MainAdminOrdersPage() {
                     <span className="text-base font-bold text-slate-900">{order.orderCode}</span>
                     <StatusBadge status={order.status} />
                     <StatusBadge status={order.paymentStatus} />
+                    {parsedNotes.payMode && (
+                      <span className="rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-700">
+                        {parsedNotes.payMode}
+                      </span>
+                    )}
                   </div>
                   <div className="mt-1 text-sm text-slate-600">
                     <span className="font-semibold text-slate-800">{order.branch.name}</span> ·{' '}
@@ -490,7 +507,7 @@ export default function MainAdminOrdersPage() {
                   </div>
                   <div className="mt-0.5 text-xs text-slate-500">
                     Address: {order.deliveryAddress}
-                    {order.deliveryInstructions ? ` · Note: ${order.deliveryInstructions}` : ''}
+                    {parsedNotes.cleanNotes ? ` · Note: ${parsedNotes.cleanNotes}` : ''}
                   </div>
                 </div>
 
