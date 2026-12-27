@@ -41,7 +41,6 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   bool _forSomeoneElse = false;
   bool _someoneElsePinPicked = false;
   _DeliveryPayOption _payOption = _DeliveryPayOption.upi;
-  bool _needChangeFor500 = false;
 
   double? _orderLat;
   double? _orderLng;
@@ -691,9 +690,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       case _DeliveryPayOption.upi:
         return 'UPI on Delivery';
       case _DeliveryPayOption.cash:
-        return _needChangeFor500
-            ? 'Cash on Delivery (Change for ₹500)'
-            : 'Cash on Delivery';
+        return 'Cash on Delivery';
       case _DeliveryPayOption.mix:
         return 'Cash + UPI (Mix)';
     }
@@ -1871,73 +1868,6 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                       icon: Icons.payments_outlined,
                       title: 'Cash on Delivery',
                       subtitle: 'Pay cash at your doorstep',
-                      extraChild: Row(
-                        children: [
-                          Expanded(
-                            child: GestureDetector(
-                              onTap: () =>
-                                  setState(() => _needChangeFor500 = false),
-                              child: Container(
-                                height: 32,
-                                alignment: Alignment.center,
-                                decoration: BoxDecoration(
-                                  color: !_needChangeFor500
-                                      ? const Color(0xFF111827)
-                                      : Colors.white,
-                                  borderRadius: BorderRadius.circular(9),
-                                  border: Border.all(
-                                    color: !_needChangeFor500
-                                        ? const Color(0xFF111827)
-                                        : const Color(0xFFD1D5DB),
-                                  ),
-                                ),
-                                child: Text(
-                                  'Exact Cash',
-                                  style: TextStyle(
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.w700,
-                                    color: !_needChangeFor500
-                                        ? Colors.white
-                                        : const Color(0xFF374151),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: GestureDetector(
-                              onTap: () =>
-                                  setState(() => _needChangeFor500 = true),
-                              child: Container(
-                                height: 32,
-                                alignment: Alignment.center,
-                                decoration: BoxDecoration(
-                                  color: _needChangeFor500
-                                      ? const Color(0xFF111827)
-                                      : Colors.white,
-                                  borderRadius: BorderRadius.circular(9),
-                                  border: Border.all(
-                                    color: _needChangeFor500
-                                        ? const Color(0xFF111827)
-                                        : const Color(0xFFD1D5DB),
-                                  ),
-                                ),
-                                child: Text(
-                                  'Need Change for ₹500',
-                                  style: TextStyle(
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.w700,
-                                    color: _needChangeFor500
-                                        ? Colors.white
-                                        : const Color(0xFF374151),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
                     ),
                     _buildPayOptionTile(
                       value: _DeliveryPayOption.mix,
