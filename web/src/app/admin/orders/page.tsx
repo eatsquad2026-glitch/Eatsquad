@@ -31,6 +31,7 @@ interface OrderRecord {
   items: {
     id: string;
     itemName: string;
+    unitPrice?: number;
     quantity: number;
     lineTotal: number;
     menuItem?: { imageUrl: string | null } | null;
@@ -53,30 +54,50 @@ export default function MainAdminOrdersPage() {
   const [error, setError] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [editingPriceId, setEditingPriceId] = useState<string | null>(null);
-  const [editSubtotal, setEditSubtotal] = useState('');
+  const [editItemPrices, setEditItemPrices] = useState<Record<string, string>>({});
   const [editDelivery, setEditDelivery] = useState('');
   const [savingPrice, setSavingPrice] = useState(false);
 
   const openPriceEditor = (order: OrderRecord) => {
+    const initialMap: Record<string, string> = {};
+    for (const item of order.items) {
+      const unit =
+        item.unitPrice ??
+        (item.quantity > 0 ? Math.round(item.lineTotal / item.quantity) : 0);
+      initialMap[item.id] = String(unit);
+    }
     setEditingPriceId(order.id);
-    setEditSubtotal(String(order.subtotal));
+    setEditItemPrices(initialMap);
     setEditDelivery(String(order.deliveryCharge));
     setError(null);
   };
 
-  const handleSavePrice = async (orderId: string) => {
-    const sub = Math.round(Number(editSubtotal));
+  const handleSavePrice = async (order: OrderRecord) => {
     const del = Math.round(Number(editDelivery));
-    if (!Number.isFinite(sub) || sub < 0 || !Number.isFinite(del) || del < 0) {
-      setError('Please enter valid non-negative prices.');
+    if (!Number.isFinite(del) || del < 0) {
+      setError('Please enter a valid non-negative delivery fee.');
       return;
     }
+    const itemsPayload: { id: string; unitPrice: number }[] = [];
+    for (const item of order.items) {
+      const raw = editItemPrices[item.id] ?? '0';
+      const unit = Math.round(Number(raw));
+      if (!Number.isFinite(unit) || unit < 0) {
+        setError(`Invalid price for "${item.itemName}".`);
+        return;
+      }
+      itemsPayload.push({ id: item.id, unitPrice: unit });
+    }
+
     setSavingPrice(true);
     setError(null);
     try {
-      await apiFetch(`/api/admin/orders/${orderId}`, {
+      await apiFetch(`/api/admin/orders/${order.id}`, {
         method: 'PATCH',
-        body: JSON.stringify({ subtotal: sub, deliveryCharge: del }),
+        body: JSON.stringify({
+          items: itemsPayload,
+          deliveryCharge: del,
+        }),
       });
       setEditingPriceId(null);
       await loadOrders();
@@ -182,62 +203,125 @@ export default function MainAdminOrdersPage() {
 
   const renderPriceEditor = (order: OrderRecord) => {
     if (editingPriceId !== order.id) return null;
-    const previewTotal =
-      (Number(editSubtotal) || 0) + (Number(editDelivery) || 0);
+    const autoSubtotal = order.items.reduce((sum, item) => {
+      const unit = Math.max(0, Math.round(Number(editItemPrices[item.id] ?? '0') || 0));
+      return sum + unit * item.quantity;
+    }, 0);
+    const deliveryVal = Math.max(0, Math.round(Number(editDelivery) || 0));
+    const grandTotal = autoSubtotal + deliveryVal;
+
     return (
-      <div className="mt-3 rounded-xl border border-amber-300 bg-amber-50/70 p-3">
-        <div className="mb-2 text-xs font-bold text-amber-900">
-          Update Order Price ({order.orderCode})
+      <div className="mt-4 overflow-hidden rounded-xl border border-amber-300 bg-amber-50/50">
+        <div className="flex items-center justify-between border-b border-amber-200 bg-amber-50 px-4 py-2.5">
+          <span className="text-xs font-extrabold text-amber-900">
+            Update Order Price — {order.orderCode}
+          </span>
+          <span className="text-[11px] font-medium text-amber-800/80">
+            Updates this order only (menu price unchanged)
+          </span>
         </div>
-        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:items-end">
-          <div>
-            <label className="mb-1 block text-[11px] font-semibold text-slate-600">
-              Subtotal (₹)
-            </label>
-            <input
-              type="number"
-              min={0}
-              value={editSubtotal}
-              onChange={(e) => setEditSubtotal(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm font-semibold"
-            />
+
+        <div className="p-4 space-y-3">
+          {/* Per-Item Table */}
+          <div className="overflow-x-auto rounded-lg border border-amber-200/80 bg-white">
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="border-b border-slate-100 bg-slate-50/70 text-[10.5px] font-bold uppercase tracking-wider text-slate-500">
+                  <th className="px-3 py-2">Item</th>
+                  <th className="px-3 py-2 text-center">Qty</th>
+                  <th className="px-3 py-2">Unit Price (₹)</th>
+                  <th className="px-3 py-2 text-right">Total</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {order.items.map((item) => {
+                  const unitVal = Math.max(
+                    0,
+                    Math.round(Number(editItemPrices[item.id] ?? '0') || 0)
+                  );
+                  const lineTotal = unitVal * item.quantity;
+                  return (
+                    <tr key={item.id}>
+                      <td className="px-3 py-2 font-semibold text-slate-900">
+                        {item.itemName}
+                      </td>
+                      <td className="px-3 py-2 text-center font-semibold text-slate-600">
+                        × {item.quantity}
+                      </td>
+                      <td className="px-3 py-2">
+                        <input
+                          type="number"
+                          min={0}
+                          value={editItemPrices[item.id] ?? ''}
+                          onChange={(e) =>
+                            setEditItemPrices((prev) => ({
+                              ...prev,
+                              [item.id]: e.target.value,
+                            }))
+                          }
+                          className="w-24 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-bold text-slate-900 focus:border-amber-400 focus:outline-none"
+                        />
+                      </td>
+                      <td className="px-3 py-2 text-right font-bold text-slate-900">
+                        ₹{lineTotal}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           </div>
-          <div>
-            <label className="mb-1 block text-[11px] font-semibold text-slate-600">
-              Delivery Fee (₹)
-            </label>
-            <input
-              type="number"
-              min={0}
-              value={editDelivery}
-              onChange={(e) => setEditDelivery(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm font-semibold"
-            />
-          </div>
-          <div className="flex flex-col justify-end pb-1">
-            <span className="text-[11px] font-semibold text-slate-500">
-              New Total
-            </span>
-            <span className="text-base font-extrabold text-slate-900">
-              ₹{Math.max(0, Math.round(previewTotal))}
-            </span>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              disabled={savingPrice}
-              onClick={() => handleSavePrice(order.id)}
-              className="flex-1 rounded-lg bg-amber-400 px-3 py-1.5 text-xs font-bold text-slate-950 hover:bg-amber-500 disabled:opacity-60"
-            >
-              {savingPrice ? 'Saving...' : 'Save Price'}
-            </button>
-            <button
-              type="button"
-              onClick={() => setEditingPriceId(null)}
-              className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50"
-            >
-              Cancel
-            </button>
+
+          {/* Summary Totals + Delivery Fee + Actions */}
+          <div className="flex flex-col gap-3 rounded-lg border border-amber-200/80 bg-white p-3.5 sm:flex-row sm:items-end sm:justify-between">
+            <div className="flex flex-wrap items-end gap-4">
+              <div>
+                <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                  Items Subtotal (Auto)
+                </div>
+                <div className="mt-0.5 text-sm font-extrabold text-slate-900">
+                  ₹{autoSubtotal}
+                </div>
+              </div>
+              <div>
+                <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                  Delivery Fee (₹)
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  value={editDelivery}
+                  onChange={(e) => setEditDelivery(e.target.value)}
+                  className="w-28 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-sm font-bold text-slate-900 focus:border-amber-400 focus:outline-none"
+                />
+              </div>
+              <div>
+                <div className="text-[11px] font-semibold uppercase tracking-wide text-amber-700">
+                  Grand Total
+                </div>
+                <div className="mt-0.5 text-lg font-extrabold text-amber-800">
+                  ₹{grandTotal}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setEditingPriceId(null)}
+                className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={savingPrice}
+                onClick={() => handleSavePrice(order)}
+                className="rounded-lg bg-amber-400 px-4 py-2 text-xs font-bold text-slate-950 hover:bg-amber-500 disabled:opacity-60"
+              >
+                {savingPrice ? 'Saving...' : 'Save Updated Price'}
+              </button>
+            </div>
           </div>
         </div>
       </div>
