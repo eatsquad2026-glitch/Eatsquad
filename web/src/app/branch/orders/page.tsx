@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Check, Copy, Loader2, MessageCircle } from 'lucide-react';
 import { StatusBadge } from '@/components/StatusBadge';
 import { OrderCardSkeleton } from '@/components/Skeleton';
@@ -32,7 +32,7 @@ export default function BranchOrdersPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
-  const [busyActionKey, setBusyActionKey] = useState<string | null>(null);
+  const [busyActionByOrder, setBusyActionByOrder] = useState<Record<string, string>>({});
 
   const handleCopyMessage = async (orderId: string, message: string) => {
     try {
@@ -45,12 +45,6 @@ export default function BranchOrdersPage() {
       setError('Could not copy message to clipboard.');
     }
   };
-
-  const loadOrders = useCallback(async () => {
-    const query = statusFilter ? `?status=${statusFilter}` : '';
-    const res = await apiFetch<{ orders: BranchOrder[] }>(`/api/branch/orders${query}`);
-    setOrders(res.orders);
-  }, [statusFilter]);
 
   useEffect(() => {
     let active = true;
@@ -71,20 +65,45 @@ export default function BranchOrdersPage() {
   }, [statusFilter]);
 
   const updateOrder = async (id: string, payload: Record<string, string>) => {
-    const actionKey = `${id}:${payload.status ?? payload.paymentStatus ?? 'update'}`;
-    if (busyActionKey) return;
-    setBusyActionKey(actionKey);
+    const actionKey = payload.status ?? payload.paymentStatus ?? 'update';
+    if (busyActionByOrder[id]) return;
+    setBusyActionByOrder((prev) => ({ ...prev, [id]: actionKey }));
     setError(null);
     try {
-      await apiFetch(`/api/branch/orders/${id}`, {
-        method: 'PATCH',
-        body: JSON.stringify(payload),
+      const res = await apiFetch<{ order: Partial<BranchOrder> & { id: string } }>(
+        `/api/branch/orders/${id}`,
+        {
+          method: 'PATCH',
+          body: JSON.stringify(payload),
+        }
+      );
+      setOrders((prev) => {
+        const next = prev.map((o) =>
+          o.id === id
+            ? {
+                ...o,
+                ...res.order,
+                branch: res.order.branch ? { ...o.branch, ...res.order.branch } : o.branch,
+                customer: res.order.customer
+                  ? { ...o.customer, ...res.order.customer }
+                  : o.customer,
+                items: res.order.items ?? o.items,
+              }
+            : o
+        );
+        if (statusFilter) {
+          return next.filter((o) => o.status === statusFilter);
+        }
+        return next;
       });
-      await loadOrders();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Update failed');
     } finally {
-      setBusyActionKey(null);
+      setBusyActionByOrder((prev) => {
+        const copy = { ...prev };
+        delete copy[id];
+        return copy;
+      });
     }
   };
 
@@ -190,92 +209,92 @@ export default function BranchOrdersPage() {
                     <>
                       <button
                         type="button"
-                        disabled={busyActionKey?.startsWith(`${order.id}:`) ?? false}
+                        disabled={Boolean(busyActionByOrder[order.id])}
                         onClick={() => updateOrder(order.id, { status: 'CONFIRMED' })}
                         className="inline-flex items-center gap-1.5 rounded-lg bg-amber-400 px-3.5 py-2 text-xs font-bold text-slate-950 hover:bg-amber-500 disabled:cursor-not-allowed disabled:opacity-60 sm:py-1.5"
                       >
-                        {busyActionKey === `${order.id}:CONFIRMED` && (
+                        {busyActionByOrder[order.id] === 'CONFIRMED' && (
                           <Loader2 className="h-3.5 w-3.5 animate-spin" />
                         )}
-                        {busyActionKey === `${order.id}:CONFIRMED` ? 'Confirming...' : 'Confirm Order'}
+                        {busyActionByOrder[order.id] === 'CONFIRMED' ? 'Confirming...' : 'Confirm Order'}
                       </button>
                       <button
                         type="button"
-                        disabled={busyActionKey?.startsWith(`${order.id}:`) ?? false}
+                        disabled={Boolean(busyActionByOrder[order.id])}
                         onClick={() => updateOrder(order.id, { status: 'REJECTED', reason: 'Rejected by branch' })}
                         className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-semibold text-rose-700 disabled:cursor-not-allowed disabled:opacity-60 sm:py-1.5"
                       >
-                        {busyActionKey === `${order.id}:REJECTED` && (
+                        {busyActionByOrder[order.id] === 'REJECTED' && (
                           <Loader2 className="h-3.5 w-3.5 animate-spin" />
                         )}
-                        {busyActionKey === `${order.id}:REJECTED` ? 'Rejecting...' : 'Reject'}
+                        {busyActionByOrder[order.id] === 'REJECTED' ? 'Rejecting...' : 'Reject'}
                       </button>
                     </>
                   )}
                   {order.status === 'CONFIRMED' && (
                     <button
                       type="button"
-                      disabled={busyActionKey?.startsWith(`${order.id}:`) ?? false}
+                      disabled={Boolean(busyActionByOrder[order.id])}
                       onClick={() => updateOrder(order.id, { status: 'PREPARING' })}
                       className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60 sm:py-1.5"
                     >
-                      {busyActionKey === `${order.id}:PREPARING` && (
+                      {busyActionByOrder[order.id] === 'PREPARING' && (
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
                       )}
-                      {busyActionKey === `${order.id}:PREPARING` ? 'Updating...' : 'Start Preparing'}
+                      {busyActionByOrder[order.id] === 'PREPARING' ? 'Updating...' : 'Start Preparing'}
                     </button>
                   )}
                   {order.status === 'PREPARING' && (
                     <button
                       type="button"
-                      disabled={busyActionKey?.startsWith(`${order.id}:`) ?? false}
+                      disabled={Boolean(busyActionByOrder[order.id])}
                       onClick={() => updateOrder(order.id, { status: 'READY_FOR_DELIVERY' })}
                       className="inline-flex items-center gap-1.5 rounded-lg bg-purple-600 px-3.5 py-2 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60 sm:py-1.5"
                     >
-                      {busyActionKey === `${order.id}:READY_FOR_DELIVERY` && (
+                      {busyActionByOrder[order.id] === 'READY_FOR_DELIVERY' && (
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
                       )}
-                      {busyActionKey === `${order.id}:READY_FOR_DELIVERY` ? 'Updating...' : 'Ready for Delivery'}
+                      {busyActionByOrder[order.id] === 'READY_FOR_DELIVERY' ? 'Updating...' : 'Ready for Delivery'}
                     </button>
                   )}
                   {order.status === 'READY_FOR_DELIVERY' && (
                     <button
                       type="button"
-                      disabled={busyActionKey?.startsWith(`${order.id}:`) ?? false}
+                      disabled={Boolean(busyActionByOrder[order.id])}
                       onClick={() => updateOrder(order.id, { status: 'OUT_FOR_DELIVERY' })}
                       className="inline-flex items-center gap-1.5 rounded-lg bg-cyan-600 px-3.5 py-2 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60 sm:py-1.5"
                     >
-                      {busyActionKey === `${order.id}:OUT_FOR_DELIVERY` && (
+                      {busyActionByOrder[order.id] === 'OUT_FOR_DELIVERY' && (
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
                       )}
-                      {busyActionKey === `${order.id}:OUT_FOR_DELIVERY` ? 'Updating...' : 'Out for Delivery'}
+                      {busyActionByOrder[order.id] === 'OUT_FOR_DELIVERY' ? 'Updating...' : 'Out for Delivery'}
                     </button>
                   )}
                   {order.status === 'OUT_FOR_DELIVERY' && (
                     <button
                       type="button"
-                      disabled={busyActionKey?.startsWith(`${order.id}:`) ?? false}
+                      disabled={Boolean(busyActionByOrder[order.id])}
                       onClick={() => updateOrder(order.id, { status: 'DELIVERED' })}
                       className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60 sm:py-1.5"
                     >
-                      {busyActionKey === `${order.id}:DELIVERED` && (
+                      {busyActionByOrder[order.id] === 'DELIVERED' && (
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
                       )}
-                      {busyActionKey === `${order.id}:DELIVERED` ? 'Updating...' : 'Mark Delivered'}
+                      {busyActionByOrder[order.id] === 'DELIVERED' ? 'Updating...' : 'Mark Delivered'}
                     </button>
                   )}
                   {order.paymentStatus === 'PENDING' &&
                     !['REJECTED', 'CANCELLED'].includes(order.status) && (
                       <button
                         type="button"
-                        disabled={busyActionKey?.startsWith(`${order.id}:`) ?? false}
+                        disabled={Boolean(busyActionByOrder[order.id])}
                         onClick={() => updateOrder(order.id, { paymentStatus: 'COLLECTED' })}
                         className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-800 disabled:cursor-not-allowed disabled:opacity-60 sm:py-1.5"
                       >
-                        {busyActionKey === `${order.id}:COLLECTED` && (
+                        {busyActionByOrder[order.id] === 'COLLECTED' && (
                           <Loader2 className="h-3.5 w-3.5 animate-spin" />
                         )}
-                        {busyActionKey === `${order.id}:COLLECTED` ? 'Saving...' : 'Confirm COD Cash Collected'}
+                        {busyActionByOrder[order.id] === 'COLLECTED' ? 'Saving...' : 'Confirm COD Cash Collected'}
                       </button>
                     )}
 

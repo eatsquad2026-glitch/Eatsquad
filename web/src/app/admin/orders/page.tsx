@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Check, Copy, Layers, Loader2, MessageCircle, Pencil, UtensilsCrossed } from 'lucide-react';
 import { StatusBadge } from '@/components/StatusBadge';
 import { OrderCardSkeleton } from '@/components/Skeleton';
@@ -57,7 +57,7 @@ export default function MainAdminOrdersPage() {
   const [editItemPrices, setEditItemPrices] = useState<Record<string, string>>({});
   const [editDelivery, setEditDelivery] = useState('');
   const [savingPrice, setSavingPrice] = useState(false);
-  const [busyActionKey, setBusyActionKey] = useState<string | null>(null);
+  const [busyActionByOrder, setBusyActionByOrder] = useState<Record<string, string>>({});
 
   const openPriceEditor = (order: OrderRecord) => {
     const initialMap: Record<string, string> = {};
@@ -93,15 +93,32 @@ export default function MainAdminOrdersPage() {
     setSavingPrice(true);
     setError(null);
     try {
-      await apiFetch(`/api/admin/orders/${order.id}`, {
-        method: 'PATCH',
-        body: JSON.stringify({
-          items: itemsPayload,
-          deliveryCharge: del,
-        }),
-      });
+      const res = await apiFetch<{ order: Partial<OrderRecord> & { id: string } }>(
+        `/api/admin/orders/${order.id}`,
+        {
+          method: 'PATCH',
+          body: JSON.stringify({
+            items: itemsPayload,
+            deliveryCharge: del,
+          }),
+        }
+      );
       setEditingPriceId(null);
-      await loadOrders();
+      setOrders((prev) =>
+        prev.map((o) =>
+          o.id === order.id
+            ? {
+                ...o,
+                ...res.order,
+                branch: res.order.branch ? { ...o.branch, ...res.order.branch } : o.branch,
+                customer: res.order.customer
+                  ? { ...o.customer, ...res.order.customer }
+                  : o.customer,
+                items: res.order.items ?? o.items,
+              }
+            : o
+        )
+      );
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to update price');
     } finally {
@@ -120,16 +137,6 @@ export default function MainAdminOrdersPage() {
       setError('Could not copy message to clipboard.');
     }
   };
-
-  const loadOrders = useCallback(async () => {
-    const params = new URLSearchParams();
-    if (branchFilter) params.set('branchId', branchFilter);
-    if (statusFilter) params.set('status', statusFilter);
-    if (dateFilter) params.set('date', dateFilter);
-
-    const data = await apiFetch<{ orders: OrderRecord[] }>(`/api/admin/orders?${params.toString()}`);
-    setOrders(data.orders);
-  }, [branchFilter, statusFilter, dateFilter]);
 
   useEffect(() => {
     apiFetch<{ branches: { id: string; name: string }[] }>('/api/admin/branches')
@@ -190,20 +197,45 @@ export default function MainAdminOrdersPage() {
   }, [orders]);
 
   const updateOrder = async (id: string, payload: Record<string, string>) => {
-    const actionKey = `${id}:${payload.status ?? payload.paymentStatus ?? 'update'}`;
-    if (busyActionKey) return;
-    setBusyActionKey(actionKey);
+    const actionKey = payload.status ?? payload.paymentStatus ?? 'update';
+    if (busyActionByOrder[id]) return;
+    setBusyActionByOrder((prev) => ({ ...prev, [id]: actionKey }));
     setError(null);
     try {
-      await apiFetch(`/api/admin/orders/${id}`, {
-        method: 'PATCH',
-        body: JSON.stringify(payload),
+      const res = await apiFetch<{ order: Partial<OrderRecord> & { id: string } }>(
+        `/api/admin/orders/${id}`,
+        {
+          method: 'PATCH',
+          body: JSON.stringify(payload),
+        }
+      );
+      setOrders((prev) => {
+        const next = prev.map((o) =>
+          o.id === id
+            ? {
+                ...o,
+                ...res.order,
+                branch: res.order.branch ? { ...o.branch, ...res.order.branch } : o.branch,
+                customer: res.order.customer
+                  ? { ...o.customer, ...res.order.customer }
+                  : o.customer,
+                items: res.order.items ?? o.items,
+              }
+            : o
+        );
+        if (statusFilter) {
+          return next.filter((o) => o.status === statusFilter);
+        }
+        return next;
       });
-      await loadOrders();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Update failed');
     } finally {
-      setBusyActionKey(null);
+      setBusyActionByOrder((prev) => {
+        const copy = { ...prev };
+        delete copy[id];
+        return copy;
+      });
     }
   };
 
@@ -335,8 +367,9 @@ export default function MainAdminOrdersPage() {
   };
 
   const renderOrderActions = (order: OrderRecord) => {
-    const isOrderBusy = busyActionKey?.startsWith(`${order.id}:`) ?? false;
-    const isKey = (suffix: string) => busyActionKey === `${order.id}:${suffix}`;
+    const activeAction = busyActionByOrder[order.id];
+    const isOrderBusy = Boolean(activeAction);
+    const isKey = (suffix: string) => activeAction === suffix;
     return (
     <div className="flex flex-wrap items-center gap-2">
       {['PLACED', 'CONFIRMED', 'PREPARING'].includes(order.status) &&

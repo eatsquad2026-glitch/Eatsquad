@@ -72,57 +72,70 @@ export async function PATCH(
         data.paymentStatus === PaymentStatus.COLLECTED ? new Date() : null;
     }
 
-    const updated = await prisma.$transaction(async (tx) => {
-      if (data.items && data.items.length > 0) {
-        const existingMap = new Map(order.items.map((item) => [item.id, item]));
-        const nextLineTotals = new Map<string, number>(
-          order.items.map((item) => [item.id, item.lineTotal])
-        );
-
-        for (const editItem of data.items) {
-          const existingItem = existingMap.get(editItem.id);
-          if (!existingItem) continue;
-          const nextLineTotal = editItem.unitPrice * existingItem.quantity;
-          nextLineTotals.set(existingItem.id, nextLineTotal);
-          await tx.orderItem.update({
-            where: { id: existingItem.id },
-            data: {
-              unitPrice: editItem.unitPrice,
-              lineTotal: nextLineTotal,
-            },
-          });
-        }
-
-        const autoSubtotal = [...nextLineTotals.values()].reduce(
-          (sum, v) => sum + v,
-          0
-        );
-        const nextDelivery = data.deliveryCharge ?? order.deliveryCharge;
-        updateData.subtotal = autoSubtotal;
-        updateData.deliveryCharge = nextDelivery;
-        updateData.totalAmount = autoSubtotal + nextDelivery;
-      } else if (data.subtotal !== undefined || data.deliveryCharge !== undefined) {
-        const nextSubtotal = data.subtotal ?? order.subtotal;
-        const nextDelivery = data.deliveryCharge ?? order.deliveryCharge;
-        updateData.subtotal = nextSubtotal;
-        updateData.deliveryCharge = nextDelivery;
-        updateData.totalAmount = nextSubtotal + nextDelivery;
-      }
-
-      return tx.order.update({
-        where: { id },
-        data: updateData,
+    const includeRelations = {
+      branch: { select: { id: true, name: true, imageUrl: true } },
+      customer: { select: { id: true, name: true, phone: true } },
+      items: {
         include: {
-          branch: { select: { id: true, name: true, imageUrl: true } },
-          customer: { select: { id: true, name: true, phone: true } },
-          items: {
-            include: {
-              menuItem: { select: { imageUrl: true } },
-            },
-          },
+          menuItem: { select: { imageUrl: true } },
         },
-      });
-    });
+      },
+    };
+
+    const hasItemEdits = Boolean(data.items && data.items.length > 0);
+
+    const updated = hasItemEdits
+      ? await prisma.$transaction(async (tx) => {
+          const existingMap = new Map(order.items.map((item) => [item.id, item]));
+          const nextLineTotals = new Map<string, number>(
+            order.items.map((item) => [item.id, item.lineTotal])
+          );
+
+          await Promise.all(
+            data.items!.map((editItem) => {
+              const existingItem = existingMap.get(editItem.id);
+              if (!existingItem) return Promise.resolve();
+              const nextLineTotal = editItem.unitPrice * existingItem.quantity;
+              nextLineTotals.set(existingItem.id, nextLineTotal);
+              return tx.orderItem.update({
+                where: { id: existingItem.id },
+                data: {
+                  unitPrice: editItem.unitPrice,
+                  lineTotal: nextLineTotal,
+                },
+              });
+            })
+          );
+
+          const autoSubtotal = [...nextLineTotals.values()].reduce(
+            (sum, v) => sum + v,
+            0
+          );
+          const nextDelivery = data.deliveryCharge ?? order.deliveryCharge;
+          updateData.subtotal = autoSubtotal;
+          updateData.deliveryCharge = nextDelivery;
+          updateData.totalAmount = autoSubtotal + nextDelivery;
+
+          return tx.order.update({
+            where: { id },
+            data: updateData,
+            include: includeRelations,
+          });
+        })
+      : await (() => {
+          if (data.subtotal !== undefined || data.deliveryCharge !== undefined) {
+            const nextSubtotal = data.subtotal ?? order.subtotal;
+            const nextDelivery = data.deliveryCharge ?? order.deliveryCharge;
+            updateData.subtotal = nextSubtotal;
+            updateData.deliveryCharge = nextDelivery;
+            updateData.totalAmount = nextSubtotal + nextDelivery;
+          }
+          return prisma.order.update({
+            where: { id },
+            data: updateData,
+            include: includeRelations,
+          });
+        })();
 
     return ok({ order: updated });
   } catch (err) {
