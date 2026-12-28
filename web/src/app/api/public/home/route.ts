@@ -57,6 +57,7 @@ export async function GET(req: NextRequest) {
           isDelayed: true,
           isStarRated: true,
           isPureVeg: true,
+          isBudget: true,
           latitude: true,
           longitude: true,
           deliveryRadiusKm: true,

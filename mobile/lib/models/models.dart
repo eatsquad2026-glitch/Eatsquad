@@ -103,6 +103,7 @@ class BranchModel {
   final List<String> matchedCategories;
   final bool isStarRated;
   final bool isPureVeg;
+  final bool isBudget;
 
   const BranchModel({
     required this.id,
@@ -126,6 +127,7 @@ class BranchModel {
     this.matchedCategories = const [],
     this.isStarRated = false,
     this.isPureVeg = false,
+    this.isBudget = false,
   });
 
   factory BranchModel.fromJson(Map<String, dynamic> json) {
@@ -158,6 +160,7 @@ class BranchModel {
       matchedCategories: rawCats.whereType<String>().toList(),
       isStarRated: json['isStarRated'] == true,
       isPureVeg: json['isPureVeg'] == true,
+      isBudget: json['isBudget'] == true,
     );
   }
 }

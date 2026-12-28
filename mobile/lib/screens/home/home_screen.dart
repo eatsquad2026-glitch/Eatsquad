@@ -53,6 +53,7 @@ class _HomeScreenState extends State<HomeScreen> {
   _RestaurantFilter _filter = _RestaurantFilter.all;
   bool _starRatedOnly = false;
   bool _pureVegOnly = false;
+  bool _budgetOnly = false;
 
   @override
   void initState() {
@@ -89,6 +90,9 @@ class _HomeScreenState extends State<HomeScreen> {
     }
     if (_pureVegOnly) {
       list = list.where((b) => b.isPureVeg);
+    }
+    if (_budgetOnly) {
+      list = list.where((b) => b.isBudget);
     }
     if (_filter == _RestaurantFilter.open) {
       list = list.where((b) => b.isOpen);
@@ -477,7 +481,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     const SizedBox(height: 20),
                   ],
 
-                  // Two-Column Premium Filter Cards: Star Rated | Pure Veg
+                  // Three-Column Premium Filter Cards: Star Rated | Pure Veg | Budget Hotels
                   Padding(
                     padding: const EdgeInsets.only(bottom: 18),
                     child: Row(
@@ -485,7 +489,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         Expanded(
                           child: _buildBadgeFilterTile(
                             label: 'Star Rated',
-                            subtitle: 'Top rated picks',
+                            subtitle: 'Top picks',
                             accentColor: const Color(0xFFF59E0B),
                             gradientStart: const Color(0xFFFFFBEB),
                             gradientEnd: const Color(0xFFFFFFFF),
@@ -501,11 +505,11 @@ class _HomeScreenState extends State<HomeScreen> {
                             ),
                           ),
                         ),
-                        const SizedBox(width: 12),
+                        const SizedBox(width: 8),
                         Expanded(
                           child: _buildBadgeFilterTile(
                             label: 'Pure Veg',
-                            subtitle: '100% veg hotels',
+                            subtitle: '100% veg',
                             accentColor: const Color(0xFF16A34A),
                             gradientStart: const Color(0xFFF0FDF4),
                             gradientEnd: const Color(0xFFFFFFFF),
@@ -518,6 +522,26 @@ class _HomeScreenState extends State<HomeScreen> {
                             active: _pureVegOnly,
                             onTap: () => setState(
                               () => _pureVegOnly = !_pureVegOnly,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: _buildBadgeFilterTile(
+                            label: 'Budget',
+                            subtitle: 'Value eats',
+                            accentColor: const Color(0xFF2563EB),
+                            gradientStart: const Color(0xFFEFF6FF),
+                            gradientEnd: const Color(0xFFFFFFFF),
+                            activeGradientStart: const Color(0xFFDBEAFE),
+                            activeGradientEnd: const Color(0xFFEFF6FF),
+                            badgeRingColor: const Color(0xFF60A5FA),
+                            icon: Icons.savings_rounded,
+                            iconColor: const Color(0xFF60A5FA),
+                            count: _branches.where((b) => b.isBudget).length,
+                            active: _budgetOnly,
+                            onTap: () => setState(
+                              () => _budgetOnly = !_budgetOnly,
                             ),
                           ),
                         ),
@@ -690,7 +714,7 @@ class _HomeScreenState extends State<HomeScreen> {
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 200),
           curve: Curves.easeOutCubic,
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 11),
           decoration: BoxDecoration(
             gradient: LinearGradient(
               begin: Alignment.topLeft,
@@ -716,109 +740,112 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ],
           ),
-          child: Row(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              Container(
-                width: 46,
-                height: 46,
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [Color(0xFF1F232C), Color(0xFF0A0B0E)],
-                  ),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(
-                    color: badgeRingColor.withValues(alpha: active ? 0.95 : 0.65),
-                    width: active ? 1.8 : 1.2,
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: badgeRingColor.withValues(alpha: active ? 0.35 : 0.16),
-                      blurRadius: 8,
-                      offset: const Offset(0, 2),
+              Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [Color(0xFF1F232C), Color(0xFF0A0B0E)],
+                      ),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: badgeRingColor.withValues(alpha: active ? 0.95 : 0.65),
+                        width: active ? 1.8 : 1.2,
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: badgeRingColor.withValues(alpha: active ? 0.35 : 0.16),
+                          blurRadius: 8,
+                          offset: const Offset(0, 2),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
-                alignment: Alignment.center,
-                child: Icon(
-                  icon,
-                  color: iconColor,
-                  size: 24,
+                    alignment: Alignment.center,
+                    child: Icon(
+                      icon,
+                      color: iconColor,
+                      size: 22,
+                    ),
+                  ),
+                  if (active)
+                    Positioned(
+                      right: -5,
+                      top: -5,
+                      child: Container(
+                        padding: const EdgeInsets.all(1.5),
+                        decoration: const BoxDecoration(
+                          color: Colors.white,
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(
+                          Icons.check_circle_rounded,
+                          size: 14,
+                          color: accentColor,
+                        ),
+                      ),
+                    )
+                  else if (count > 0)
+                    Positioned(
+                      right: -6,
+                      top: -6,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 5,
+                          vertical: 1.5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: accentColor,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: Colors.white, width: 1.2),
+                        ),
+                        child: Text(
+                          '$count',
+                          style: const TextStyle(
+                            fontSize: 9.5,
+                            fontWeight: FontWeight.w800,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w800,
+                  color: Color(0xFF111827),
+                  letterSpacing: -0.2,
+                  height: 1.15,
                 ),
               ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            label,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w800,
-                              color: Color(0xFF111827),
-                              letterSpacing: -0.2,
-                              height: 1.15,
-                            ),
-                          ),
-                        ),
-                        if (active)
-                          Icon(
-                            Icons.check_circle_rounded,
-                            size: 16,
-                            color: accentColor,
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 3),
-                    Row(
-                      children: [
-                        Flexible(
-                          child: Text(
-                            subtitle,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                              color: active
-                                  ? accentColor.withValues(alpha: 0.9)
-                                  : const Color(0xFF6B7280),
-                              height: 1.1,
-                            ),
-                          ),
-                        ),
-                        if (!active && count > 0) ...[
-                          const SizedBox(width: 5),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 5.5,
-                              vertical: 1.5,
-                            ),
-                            decoration: BoxDecoration(
-                              color: accentColor.withValues(alpha: 0.14),
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: Text(
-                              '$count',
-                              style: TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w800,
-                                color: accentColor,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ],
+              const SizedBox(height: 2),
+              Text(
+                subtitle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w600,
+                  color: active
+                      ? accentColor.withValues(alpha: 0.9)
+                      : const Color(0xFF6B7280),
+                  height: 1.1,
                 ),
               ),
             ],

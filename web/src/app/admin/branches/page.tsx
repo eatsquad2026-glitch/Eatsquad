@@ -57,6 +57,7 @@ interface Branch {
   isDelayed?: boolean;
   isStarRated?: boolean;
   isPureVeg?: boolean;
+  isBudget?: boolean;
   city: { id: string; name: string };
   admins: { id: string; name: string; email: string; isActive: boolean }[];
 }
@@ -399,7 +400,7 @@ export default function MainAdminBranchesPage() {
 
   const toggleBranchBadge = async (
     branch: Branch,
-    field: 'isStarRated' | 'isPureVeg' | 'isDelayed'
+    field: 'isStarRated' | 'isPureVeg' | 'isBudget' | 'isDelayed'
   ) => {
     const key = `${branch.id}:${field}`;
     if (busyBranchKey) return;
@@ -774,6 +775,22 @@ export default function MainAdminBranchesPage() {
                       />
                     )}
                     Pure Veg
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={busyBranchKey?.startsWith(`${branch.id}:`) ?? false}
+                    onClick={() => toggleBranchBadge(branch, 'isBudget')}
+                    className={`inline-flex h-9 items-center gap-1 rounded-xl border px-3 text-xs font-semibold whitespace-nowrap transition disabled:cursor-not-allowed disabled:opacity-60 ${
+                      branch.isBudget
+                        ? 'border-blue-300 bg-blue-100 text-blue-900'
+                        : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                    }`}
+                  >
+                    {busyBranchKey === `${branch.id}:isBudget` && (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    )}
+                    ₹ Budget Hotel
                   </button>
 
                   <button
