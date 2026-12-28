@@ -722,42 +722,71 @@ class _BranchMenuScreenState extends State<BranchMenuScreen> {
     );
   }
 
-  Widget _buildSectionHeader(String label, int count) {
-    return Padding(
-      padding: const EdgeInsets.only(top: 6, bottom: 12),
+  Widget _buildSectionHeader(String label, int count, IconData icon) {
+    return Container(
+      margin: const EdgeInsets.only(top: 10, bottom: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          begin: Alignment.centerLeft,
+          end: Alignment.centerRight,
+          colors: [Color(0xFF0F1115), Color(0xFF1F2937)],
+        ),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: EatsquadColors.amber.withValues(alpha: 0.35),
+          width: 1,
+        ),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x1F000000),
+            blurRadius: 8,
+            offset: Offset(0, 3),
+          ),
+        ],
+      ),
       child: Row(
         children: [
           Container(
-            width: 4,
-            height: 22,
+            width: 30,
+            height: 30,
             decoration: BoxDecoration(
+              color: EatsquadColors.amber.withValues(alpha: 0.16),
+              borderRadius: BorderRadius.circular(9),
+            ),
+            alignment: Alignment.center,
+            child: Icon(
+              icon,
+              size: 17,
               color: EatsquadColors.amber,
-              borderRadius: BorderRadius.circular(3),
             ),
           ),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
-              label,
+              label.toUpperCase(),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: const TextStyle(
-                fontSize: 19,
+                fontSize: 15.5,
                 fontWeight: FontWeight.w800,
-                color: Color(0xFF111827),
-                letterSpacing: -0.2,
+                color: Colors.white,
+                letterSpacing: 0.5,
               ),
             ),
           ),
+          const SizedBox(width: 8),
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 4),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
             decoration: BoxDecoration(
-              color: const Color(0xFFFEF3C7),
+              color: EatsquadColors.amber,
               borderRadius: BorderRadius.circular(20),
             ),
             child: Text(
               '$count ${count == 1 ? 'item' : 'items'}',
               style: const TextStyle(
-                color: Color(0xFF92400E),
-                fontSize: 12,
+                color: Color(0xFF0A0B0E),
+                fontSize: 11.5,
                 fontWeight: FontWeight.w800,
               ),
             ),
@@ -1168,6 +1197,7 @@ class _BranchMenuScreenState extends State<BranchMenuScreen> {
                                   _buildSectionHeader(
                                     group.label,
                                     group.items.length,
+                                    group.fallbackIcon,
                                   ),
                                   for (final item in group.items)
                                     _buildDishCard(branch, item),
