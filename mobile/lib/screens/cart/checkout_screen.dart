@@ -1788,8 +1788,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                       children: [
                         Text(
                           groupCount > 1
-                              ? 'Delivery Fee ($groupCount hotels • ₹20/km)'
-                              : 'Delivery Fee (distance × ₹20/km)',
+                              ? 'Delivery Fees ($groupCount hotels)'
+                              : 'Delivery Fee',
                           style: const TextStyle(
                             fontSize: 13.5,
                             color: Color(0xFF4B5563),

@@ -3,7 +3,12 @@ import { z } from 'zod';
 import { UserRole } from '@prisma/client';
 import { requireAuth } from '@/lib/auth';
 import { ok, badRequest, handleApiError } from '@/lib/api-response';
-import { extractCoordsFromMapsUrl, isAllowedGoogleMapsUrl } from '@/lib/geo';
+import {
+  extractCoordsFromMapsUrl,
+  extractPlaceNameFromMapsUrl,
+  forwardGeocodeAddress,
+  isAllowedGoogleMapsUrl,
+} from '@/lib/geo';
 
 const resolveSchema = z.object({
   url: z.string().url(),
@@ -50,11 +55,19 @@ export async function POST(req: NextRequest) {
       }
 
       const html = await res.text();
-      const bodyCoords = extractCoordsFromMapsUrl(html);
+      const bodyCoords = extractCoordsFromMapsUrl(html, { fromHtml: true });
       if (bodyCoords) {
         return ok({ ...bodyCoords, resolvedUrl: currentUrl });
       }
       break;
+    }
+
+    const placeName = extractPlaceNameFromMapsUrl(currentUrl);
+    if (placeName) {
+      const placeCoords = await forwardGeocodeAddress(placeName);
+      if (placeCoords) {
+        return ok({ ...placeCoords, resolvedUrl: currentUrl });
+      }
     }
 
     return badRequest(

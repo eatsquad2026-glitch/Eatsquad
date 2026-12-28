@@ -131,16 +131,31 @@ export function isAllowedGoogleMapsUrl(rawUrl: string): boolean {
   }
 }
 
-export function extractCoordsFromMapsUrl(rawUrl: string): Coordinates | null {
+export function extractCoordsFromMapsUrl(
+  rawUrl: string,
+  options?: { fromHtml?: boolean }
+): Coordinates | null {
   if (!rawUrl) return null;
-  const decoded = decodeURIComponent(rawUrl);
+  let decoded = rawUrl;
+  if (!options?.fromHtml) {
+    try {
+      decoded = decodeURIComponent(rawUrl);
+    } catch {
+      decoded = rawUrl;
+    }
+  }
 
-  const patterns: RegExp[] = [
-    /@(-?\d+\.\d+),\s*(-?\d+\.\d+)/,
-    /!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/,
-    /[?&](?:q|ll|destination|center|sll)=(-?\d+\.\d+),\s*(-?\d+\.\d+)/,
-    /\/search\/(-?\d+\.\d+),\s*(-?\d+\.\d+)/,
-  ];
+  const patterns: RegExp[] = options?.fromHtml
+    ? [
+        /!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/,
+        /@(-?\d+\.\d+),\s*(-?\d+\.\d+)/,
+      ]
+    : [
+        /@(-?\d+\.\d+),\s*(-?\d+\.\d+)/,
+        /!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/,
+        /[?&](?:q|ll|destination|center|sll)=(-?\d+\.\d+)(?:,|%2C)\s*(-?\d+\.\d+)/i,
+        /\/search\/(-?\d+\.\d+)(?:,|%2C)\s*(-?\d+\.\d+)/i,
+      ];
 
   for (const regex of patterns) {
     const match = decoded.match(regex);
@@ -157,6 +172,79 @@ export function extractCoordsFromMapsUrl(rawUrl: string): Coordinates | null {
       ) {
         return { latitude, longitude };
       }
+    }
+  }
+
+  return null;
+}
+
+export function extractPlaceNameFromMapsUrl(rawUrl: string): string | null {
+  try {
+    const parsed = new URL(rawUrl);
+    const match = parsed.pathname.match(/\/maps\/place\/([^/]+)/i);
+    if (!match) return null;
+    const raw = match[1].replace(/\+/g, ' ');
+    let decoded = raw;
+    try {
+      decoded = decodeURIComponent(raw);
+    } catch {
+      decoded = raw;
+    }
+    const cleaned = decoded.trim();
+    // Skip raw coordinate-only place segments
+    if (!cleaned || /^-?\d+\.\d+,\s*-?\d+\.\d+$/.test(cleaned)) return null;
+    return cleaned;
+  } catch {
+    return null;
+  }
+}
+
+export async function forwardGeocodeAddress(query: string): Promise<Coordinates | null> {
+  const parts = query
+    .split(',')
+    .map((p) => p.trim())
+    .filter(Boolean);
+
+  // Try full string first, then drop leading building/venue names so OSM can match area/locality
+  const candidates: string[] = [];
+  for (let i = 0; i < Math.min(parts.length, 4); i++) {
+    const candidate = parts.slice(i).join(', ');
+    if (candidate.length >= 4) candidates.push(candidate);
+  }
+  if (candidates.length === 0 && query.trim().length >= 4) {
+    candidates.push(query.trim());
+  }
+
+  for (const q of candidates) {
+    try {
+      const res = await fetch(
+        `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&q=${encodeURIComponent(q)}`,
+        {
+          headers: {
+            'User-Agent': 'EatSquadApp/1.0 (https://eatsquad.org)',
+            'Accept-Language': 'en',
+          },
+          signal: AbortSignal.timeout(4000),
+        }
+      );
+      if (!res.ok) continue;
+      const results = (await res.json()) as { lat?: string; lon?: string }[];
+      if (results.length > 0 && results[0].lat && results[0].lon) {
+        const latitude = Number(results[0].lat);
+        const longitude = Number(results[0].lon);
+        if (
+          Number.isFinite(latitude) &&
+          Number.isFinite(longitude) &&
+          latitude >= -90 &&
+          latitude <= 90 &&
+          longitude >= -180 &&
+          longitude <= 180
+        ) {
+          return { latitude, longitude };
+        }
+      }
+    } catch {
+      // Try next fallback candidate
     }
   }
 

@@ -3,6 +3,8 @@ import { z } from 'zod';
 import { ok, badRequest, handleApiError } from '@/lib/api-response';
 import {
   extractCoordsFromMapsUrl,
+  extractPlaceNameFromMapsUrl,
+  forwardGeocodeAddress,
   isAllowedGoogleMapsUrl,
   reverseGeocodeCoords,
 } from '@/lib/geo';
@@ -59,15 +61,22 @@ export async function POST(req: NextRequest) {
 
     let currentUrl = url;
     for (let hop = 0; hop < 5; hop++) {
-      const res = await fetch(currentUrl, {
-        method: 'GET',
-        redirect: 'manual',
-        headers: {
-          'User-Agent':
-            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
-        },
-        signal: AbortSignal.timeout(4000),
-      });
+      let res: Response;
+      try {
+        res = await fetch(currentUrl, {
+          method: 'GET',
+          redirect: 'manual',
+          headers: {
+            'User-Agent':
+              'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+          },
+          signal: AbortSignal.timeout(6000),
+        });
+      } catch {
+        return badRequest(
+          'Could not reach Google Maps right now. Please try pasting the full link or coordinates.'
+        );
+      }
 
       const location = res.headers.get('location');
       if (location) {
@@ -88,7 +97,7 @@ export async function POST(req: NextRequest) {
       }
 
       const html = await res.text();
-      const bodyCoords = extractCoordsFromMapsUrl(html);
+      const bodyCoords = extractCoordsFromMapsUrl(html, { fromHtml: true });
       if (bodyCoords) {
         const geo = await reverseGeocodeCoords(
           bodyCoords.latitude,
@@ -97,6 +106,22 @@ export async function POST(req: NextRequest) {
         return ok({ ...geo, resolvedUrl: currentUrl });
       }
       break;
+    }
+
+    // Fallback: if Google redirected to /maps/place/<address>/ without coordinates, geocode that address
+    const placeName = extractPlaceNameFromMapsUrl(currentUrl);
+    if (placeName) {
+      const placeCoords = await forwardGeocodeAddress(placeName);
+      if (placeCoords) {
+        return ok({
+          addressLine: placeName,
+          landmark: placeName.split(',')[0]?.trim() ?? '',
+          mapsUrl: currentUrl,
+          latitude: placeCoords.latitude,
+          longitude: placeCoords.longitude,
+          resolvedUrl: currentUrl,
+        });
+      }
     }
 
     return badRequest(
