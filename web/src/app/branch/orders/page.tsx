@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Check, Copy, Loader2, MessageCircle } from 'lucide-react';
+import { Check, Copy, ExternalLink, Loader2, MapPin, MessageCircle } from 'lucide-react';
 import { StatusBadge } from '@/components/StatusBadge';
 import { OrderCardSkeleton } from '@/components/Skeleton';
 import {
@@ -183,9 +183,23 @@ export default function BranchOrdersPage() {
                     <div className="mt-1 text-sm text-slate-700">
                       {order.customer.name} · {order.contactPhone}
                     </div>
-                    <div className="mt-0.5 text-xs text-slate-500">
-                      {order.deliveryAddress}
-                      {parsedNotes.cleanNotes ? ` · Note: ${parsedNotes.cleanNotes}` : ''}
+                    <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                      <span>
+                        {order.deliveryAddress}
+                        {parsedNotes.cleanNotes ? ` · Note: ${parsedNotes.cleanNotes}` : ''}
+                      </span>
+                      {parsedNotes.mapPin && (
+                        <a
+                          href={parsedNotes.mapPin}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1 rounded-md border border-blue-200 bg-blue-50 px-2 py-0.5 text-[11px] font-bold text-blue-700 hover:bg-blue-100"
+                        >
+                          <MapPin className="h-3 w-3" />
+                          Open Map Pin
+                          <ExternalLink className="h-2.5 w-2.5" />
+                        </a>
+                      )}
                     </div>
                   </div>
                   <div className="flex items-center justify-between border-t border-slate-100 pt-2 sm:block sm:border-t-0 sm:pt-0 sm:text-right">

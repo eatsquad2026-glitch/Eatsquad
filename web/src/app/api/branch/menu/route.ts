@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
 import { ok, created, handleApiError } from '@/lib/api-response';
 import { requireBranchAdmin } from '@/lib/auth';
+import { resolveCategoryIdByName } from '@/lib/categories';
 
 export async function GET(req: NextRequest) {
   try {
@@ -20,6 +21,7 @@ export async function GET(req: NextRequest) {
 
 const createItemSchema = z.object({
   categoryId: z.string().min(1).optional().nullable(),
+  categoryName: z.string().max(60).optional().nullable(),
   name: z.string().min(2).max(120),
   description: z.string().max(400).optional().nullable(),
   imageUrl: z.string().url().optional().nullable().or(z.literal('')),
@@ -34,10 +36,17 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const data = createItemSchema.parse(body);
 
+    const resolvedCategoryId =
+      data.categoryId !== undefined && data.categoryId !== null
+        ? data.categoryId
+        : data.categoryName !== undefined
+          ? await resolveCategoryIdByName(user.branchId, data.categoryName)
+          : null;
+
     const item = await prisma.menuItem.create({
       data: {
         branchId: user.branchId,
-        categoryId: data.categoryId || null,
+        categoryId: resolvedCategoryId,
         name: data.name.trim(),
         description: data.description?.trim() ?? null,
         imageUrl: data.imageUrl || null,

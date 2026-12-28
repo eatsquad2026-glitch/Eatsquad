@@ -288,9 +288,36 @@ class _BranchMenuScreenState extends State<BranchMenuScreen> {
 
   List<_MenuCategoryGroup> _buildCategories(List<MenuItemModel> source) {
     final buckets = <String, List<MenuItemModel>>{};
+    final customBuckets = <String, List<MenuItemModel>>{};
+    final customLabels = <String, String>{};
     final specials = <MenuItemModel>[];
 
     for (final item in source) {
+      final explicitCat = item.categoryName.trim();
+      if (explicitCat.isNotEmpty) {
+        final explicitLower = explicitCat.toLowerCase();
+        if (explicitLower == 'specials') {
+          specials.add(item);
+          continue;
+        }
+        String? ruleId;
+        for (final rule in _kCategoryRules) {
+          if (rule.label.toLowerCase() == explicitLower ||
+              rule.id == explicitLower) {
+            ruleId = rule.id;
+            break;
+          }
+        }
+        if (ruleId != null) {
+          buckets.putIfAbsent(ruleId, () => []).add(item);
+        } else {
+          final key = 'custom:$explicitLower';
+          customLabels.putIfAbsent(key, () => explicitCat);
+          customBuckets.putIfAbsent(key, () => []).add(item);
+        }
+        continue;
+      }
+
       final lower = item.name.toLowerCase();
       String? matchedId;
       for (final rule in _kCategoryRules) {
@@ -317,6 +344,19 @@ class _BranchMenuScreenState extends State<BranchMenuScreen> {
             items: list,
             previewImageUrl: _firstValidImage(list),
             fallbackIcon: rule.fallbackIcon,
+          ),
+        );
+      }
+    }
+    for (final entry in customBuckets.entries) {
+      if (entry.value.isNotEmpty) {
+        groups.add(
+          _MenuCategoryGroup(
+            id: entry.key,
+            label: customLabels[entry.key] ?? entry.key,
+            items: entry.value,
+            previewImageUrl: _firstValidImage(entry.value),
+            fallbackIcon: Icons.restaurant_menu_rounded,
           ),
         );
       }
@@ -606,16 +646,24 @@ class _BranchMenuScreenState extends State<BranchMenuScreen> {
                             vertical: 7,
                           ),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFF3F4F6),
+                            color: item.isAvailable
+                                ? const Color(0xFFF3F4F6)
+                                : const Color(0xFFFEE2E2),
                             borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: const Color(0xFFE5E7EB)),
+                            border: Border.all(
+                              color: item.isAvailable
+                                  ? const Color(0xFFE5E7EB)
+                                  : const Color(0xFFFCA5A5),
+                            ),
                           ),
                           child: Text(
                             item.isAvailable ? 'Closed' : 'Sold Out',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                              color: Color(0xFF6B7280),
+                              fontWeight: FontWeight.w800,
+                              color: item.isAvailable
+                                  ? const Color(0xFF6B7280)
+                                  : const Color(0xFFDC2626),
                             ),
                           ),
                         )

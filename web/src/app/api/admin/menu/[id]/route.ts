@@ -4,9 +4,11 @@ import { UserRole } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { ok, notFound, handleApiError } from '@/lib/api-response';
 import { requireAuth } from '@/lib/auth';
+import { resolveCategoryIdByName } from '@/lib/categories';
 
 const updateMenuSchema = z.object({
-  categoryId: z.string().min(1).optional(),
+  categoryId: z.string().min(1).optional().nullable(),
+  categoryName: z.string().max(60).optional().nullable(),
   name: z.string().min(2).max(120).optional(),
   description: z.string().max(400).optional().nullable(),
   imageUrl: z.string().url().optional().nullable().or(z.literal('')),
@@ -29,10 +31,18 @@ export async function PATCH(
     const existing = await prisma.menuItem.findUnique({ where: { id } });
     if (!existing) return notFound('Menu item not found');
 
+    let resolvedCategoryId = data.categoryId;
+    if (data.categoryName !== undefined) {
+      resolvedCategoryId = await resolveCategoryIdByName(
+        existing.branchId,
+        data.categoryName
+      );
+    }
+
     const item = await prisma.menuItem.update({
       where: { id },
       data: {
-        categoryId: data.categoryId,
+        categoryId: resolvedCategoryId,
         name: data.name?.trim(),
         description: data.description === undefined ? undefined : data.description?.trim() ?? null,
         imageUrl: data.imageUrl === undefined ? undefined : data.imageUrl || null,

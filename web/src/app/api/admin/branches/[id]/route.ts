@@ -31,6 +31,7 @@ const updateBranchSchema = z.object({
   isServiceActive: z.boolean().optional(),
   isOpen: z.boolean().optional(),
   overrideMode: z.enum(['AUTO', 'FORCE_OPEN', 'FORCE_CLOSED']).optional(),
+  isDelayed: z.boolean().optional(),
   isStarRated: z.boolean().optional(),
   isPureVeg: z.boolean().optional(),
 });
@@ -106,6 +107,7 @@ export async function PATCH(
               ? true
               : data.isOpen,
         overrideMode: data.overrideMode,
+        isDelayed: data.isDelayed,
         isStarRated: data.isStarRated,
         isPureVeg: data.isPureVeg,
       },

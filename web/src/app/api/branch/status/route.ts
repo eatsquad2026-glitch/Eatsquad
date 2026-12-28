@@ -7,13 +7,14 @@ import { requireBranchAdmin } from '@/lib/auth';
 const statusSchema = z.object({
   isOpen: z.boolean().optional(),
   overrideMode: z.enum(['AUTO', 'FORCE_OPEN', 'FORCE_CLOSED']).optional(),
+  isDelayed: z.boolean().optional(),
 });
 
 export async function PATCH(req: NextRequest) {
   try {
     const user = await requireBranchAdmin(req);
     const body = await req.json();
-    const { isOpen, overrideMode } = statusSchema.parse(body);
+    const { isOpen, overrideMode, isDelayed } = statusSchema.parse(body);
 
     const nextMode =
       overrideMode ??
@@ -30,12 +31,14 @@ export async function PATCH(req: NextRequest) {
       data: {
         ...(nextMode !== undefined ? { overrideMode: nextMode } : {}),
         ...(nextIsOpen !== undefined ? { isOpen: nextIsOpen } : {}),
+        ...(isDelayed !== undefined ? { isDelayed } : {}),
       },
       select: {
         id: true,
         name: true,
         isOpen: true,
         overrideMode: true,
+        isDelayed: true,
         isServiceActive: true,
       },
     });

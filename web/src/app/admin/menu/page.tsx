@@ -13,6 +13,17 @@ import {
 import { ImageUploader } from '@/components/ImageUploader';
 import { apiFetch } from '@/lib/client-api';
 
+const FOOD_CATEGORIES = [
+  'Biryani',
+  'Starters',
+  'Parotta',
+  'Rice & Noodles',
+  'Gravy',
+  'Seafood',
+  'Drinks & Sweet',
+  'Specials',
+] as const;
+
 interface MenuItem {
   id: string;
   name: string;
@@ -23,6 +34,7 @@ interface MenuItem {
   isAvailable: boolean;
   isActive: boolean;
   branch: { id: string; name: string };
+  category?: { id: string; name: string } | null;
 }
 
 export default function MainAdminMenuPage() {
@@ -39,6 +51,7 @@ export default function MainAdminMenuPage() {
   const [showItemModal, setShowItemModal] = useState(false);
   const [editingItem, setEditingItem] = useState<MenuItem | null>(null);
   const [formBranchId, setFormBranchId] = useState('');
+  const [formCategoryName, setFormCategoryName] = useState('');
   const [formName, setFormName] = useState('');
   const [formDesc, setFormDesc] = useState('');
   const [formPrice, setFormPrice] = useState('');
@@ -98,6 +111,7 @@ export default function MainAdminMenuPage() {
   const openAddItem = () => {
     setEditingItem(null);
     setFormBranchId(branchFilter || branches[0]?.id || '');
+    setFormCategoryName('');
     setFormName('');
     setFormDesc('');
     setFormPrice('');
@@ -110,6 +124,7 @@ export default function MainAdminMenuPage() {
   const openEditItem = (item: MenuItem) => {
     setEditingItem(item);
     setFormBranchId(item.branch.id);
+    setFormCategoryName(item.category?.name ?? '');
     setFormName(item.name);
     setFormDesc(item.description ?? '');
     setFormPrice(String(item.price));
@@ -126,6 +141,7 @@ export default function MainAdminMenuPage() {
     try {
       const payload = {
         branchId: formBranchId,
+        categoryName: formCategoryName.trim() || null,
         name: formName.trim(),
         description: formDesc.trim() || null,
         price: Number(formPrice),
@@ -306,8 +322,15 @@ export default function MainAdminMenuPage() {
                           </div>
                         )}
                         <div>
-                          <div className="font-semibold text-slate-900">
-                            {item.name}
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="font-semibold text-slate-900">
+                              {item.name}
+                            </span>
+                            {item.category?.name && (
+                              <span className="rounded-md bg-amber-50 px-1.5 py-0.5 text-[10px] font-bold text-amber-800 ring-1 ring-amber-200/80">
+                                {item.category.name}
+                              </span>
+                            )}
                           </div>
                           {item.description && (
                             <div className="max-w-xs truncate text-xs text-slate-400">
@@ -422,6 +445,23 @@ export default function MainAdminMenuPage() {
                   placeholder="e.g. Chicken Dum Biryani"
                   className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
                 />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-600">
+                  Category
+                </label>
+                <select
+                  value={formCategoryName}
+                  onChange={(e) => setFormCategoryName(e.target.value)}
+                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
+                >
+                  <option value="">Auto-detect from name</option>
+                  {FOOD_CATEGORIES.map((cat) => (
+                    <option key={cat} value={cat}>
+                      {cat}
+                    </option>
+                  ))}
+                </select>
               </div>
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-600">

@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Loader2 } from 'lucide-react';
+import { Clock, Loader2 } from 'lucide-react';
 import { StatusBadge } from '@/components/StatusBadge';
 import { KpiCardSkeleton } from '@/components/Skeleton';
 import { apiFetch } from '@/lib/client-api';
@@ -13,6 +13,7 @@ interface BranchDashboardData {
     name: string;
     isOpen: boolean;
     overrideMode?: 'AUTO' | 'FORCE_OPEN' | 'FORCE_CLOSED';
+    isDelayed?: boolean;
     isServiceActive: boolean;
     city: { name: string };
   };
@@ -72,6 +73,20 @@ export default function BranchDashboardPage() {
     }
   };
 
+  const toggleDelayed = async () => {
+    if (!data || busyMode) return;
+    setBusyMode('DELAYED');
+    try {
+      await apiFetch('/api/branch/status', {
+        method: 'PATCH',
+        body: JSON.stringify({ isDelayed: !data.branch.isDelayed }),
+      });
+      await loadDashboard();
+    } finally {
+      setBusyMode(null);
+    }
+  };
+
   return (
     <div className="space-y-6">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -93,36 +108,56 @@ export default function BranchDashboardPage() {
             )}
           </div>
           {data ? (
-            <div className="inline-flex w-full rounded-xl border border-slate-200 bg-slate-100 p-1 sm:w-auto">
-              {(
-                [
-                  { key: 'AUTO', label: 'Following Hours' },
-                  { key: 'FORCE_OPEN', label: 'Open Now' },
-                  { key: 'FORCE_CLOSED', label: 'Closed Now' },
-                ] as const
-              ).map((opt) => {
-                const active = (data.branch.overrideMode ?? 'AUTO') === opt.key;
-                const activeCls =
-                  opt.key === 'FORCE_OPEN'
-                    ? 'bg-emerald-600 text-white shadow-2xs'
-                    : opt.key === 'FORCE_CLOSED'
-                      ? 'bg-rose-600 text-white shadow-2xs'
-                      : 'bg-slate-900 text-white shadow-2xs';
-                return (
-                  <button
-                    key={opt.key}
-                    type="button"
-                    disabled={busyMode !== null}
-                    onClick={() => setOverrideMode(opt.key)}
-                    className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-bold transition disabled:cursor-not-allowed disabled:opacity-60 sm:flex-initial ${
-                      active ? activeCls : 'text-slate-600 hover:text-slate-900'
-                    }`}
-                  >
-                    {busyMode === opt.key && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                    {opt.label}
-                  </button>
-                );
-              })}
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="inline-flex w-full rounded-xl border border-slate-200 bg-slate-100 p-1 sm:w-auto">
+                {(
+                  [
+                    { key: 'AUTO', label: 'Following Hours' },
+                    { key: 'FORCE_OPEN', label: 'Open Now' },
+                    { key: 'FORCE_CLOSED', label: 'Closed Now' },
+                  ] as const
+                ).map((opt) => {
+                  const active = (data.branch.overrideMode ?? 'AUTO') === opt.key;
+                  const activeCls =
+                    opt.key === 'FORCE_OPEN'
+                      ? 'bg-emerald-600 text-white shadow-2xs'
+                      : opt.key === 'FORCE_CLOSED'
+                        ? 'bg-rose-600 text-white shadow-2xs'
+                        : 'bg-slate-900 text-white shadow-2xs';
+                  return (
+                    <button
+                      key={opt.key}
+                      type="button"
+                      disabled={busyMode !== null}
+                      onClick={() => setOverrideMode(opt.key)}
+                      className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-bold transition disabled:cursor-not-allowed disabled:opacity-60 sm:flex-initial ${
+                        active ? activeCls : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      {busyMode === opt.key && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+              <button
+                type="button"
+                disabled={busyMode !== null}
+                onClick={toggleDelayed}
+                className={`inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border px-3.5 text-xs font-bold whitespace-nowrap transition disabled:cursor-not-allowed disabled:opacity-60 ${
+                  data.branch.isDelayed
+                    ? 'border-red-600 bg-red-600 text-white shadow-2xs'
+                    : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                }`}
+                title="Shows 'In Hours – Orders May Be Delayed' badge in the customer app when open"
+              >
+                {busyMode === 'DELAYED' ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Clock className="h-3.5 w-3.5" />
+                )}
+                {data.branch.isDelayed ? 'Rush / Delayed ON' : 'Rush / Delayed'}
+              </button>
             </div>
           ) : (
             <div className="h-10 w-full animate-pulse rounded-xl bg-slate-200 sm:w-72" />

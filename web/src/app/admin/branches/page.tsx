@@ -54,6 +54,7 @@ interface Branch {
   isServiceActive: boolean;
   isOpen: boolean;
   overrideMode?: 'AUTO' | 'FORCE_OPEN' | 'FORCE_CLOSED';
+  isDelayed?: boolean;
   isStarRated?: boolean;
   isPureVeg?: boolean;
   city: { id: string; name: string };
@@ -398,7 +399,7 @@ export default function MainAdminBranchesPage() {
 
   const toggleBranchBadge = async (
     branch: Branch,
-    field: 'isStarRated' | 'isPureVeg'
+    field: 'isStarRated' | 'isPureVeg' | 'isDelayed'
   ) => {
     const key = `${branch.id}:${field}`;
     if (busyBranchKey) return;
@@ -773,6 +774,25 @@ export default function MainAdminBranchesPage() {
                       />
                     )}
                     Pure Veg
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={busyBranchKey?.startsWith(`${branch.id}:`) ?? false}
+                    onClick={() => toggleBranchBadge(branch, 'isDelayed')}
+                    className={`inline-flex h-9 items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold whitespace-nowrap transition disabled:cursor-not-allowed disabled:opacity-60 ${
+                      branch.isDelayed
+                        ? 'border-red-600 bg-red-600 text-white shadow-2xs'
+                        : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                    }`}
+                    title="Shows 'In Hours – Orders May Be Delayed' badge in the customer app when open"
+                  >
+                    {busyBranchKey === `${branch.id}:isDelayed` ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Clock className="h-3.5 w-3.5" />
+                    )}
+                    {branch.isDelayed ? 'Rush / Delayed ON' : 'Rush / Delayed'}
                   </button>
                 </div>
 

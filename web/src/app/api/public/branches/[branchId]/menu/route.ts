@@ -42,6 +42,7 @@ export async function GET(
           id: true,
           branchId: true,
           categoryId: true,
+          category: { select: { id: true, name: true } },
           name: true,
           description: true,
           imageUrl: true,

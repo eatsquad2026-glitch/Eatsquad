@@ -50,6 +50,7 @@ const branchSchema = z.object({
   closedDays: z.array(WEEKDAY_ENUM).optional().nullable(),
   isServiceActive: z.boolean().default(true),
   isOpen: z.boolean().default(true),
+  isDelayed: z.boolean().default(false),
   isStarRated: z.boolean().default(false),
   isPureVeg: z.boolean().default(false),
 });
@@ -109,6 +110,7 @@ export async function POST(req: NextRequest) {
             : Prisma.JsonNull,
         isServiceActive: data.isServiceActive,
         isOpen: data.isOpen,
+        isDelayed: data.isDelayed,
         isStarRated: data.isStarRated,
         isPureVeg: data.isPureVeg,
       },

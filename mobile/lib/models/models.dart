@@ -91,6 +91,7 @@ class BranchModel {
   final String address;
   final String phone;
   final bool isOpen;
+  final bool isDelayed;
   final CityModel? city;
   final double? latitude;
   final double? longitude;
@@ -113,6 +114,7 @@ class BranchModel {
     required this.address,
     required this.phone,
     required this.isOpen,
+    this.isDelayed = false,
     this.city,
     this.latitude,
     this.longitude,
@@ -139,6 +141,7 @@ class BranchModel {
       address: (json['address'] as String?) ?? '',
       phone: (json['phone'] as String?) ?? '',
       isOpen: (json['isOpen'] as bool?) ?? true,
+      isDelayed: json['isDelayed'] == true,
       city: json['city'] != null
           ? CityModel.fromJson(json['city'] as Map<String, dynamic>)
           : null,
