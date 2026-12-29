@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Users, X } from 'lucide-react';
+import { BadgeCheck, Users, X } from 'lucide-react';
 import { StatusBadge } from '@/components/StatusBadge';
 import { apiFetch } from '@/lib/client-api';
 
@@ -10,6 +10,7 @@ interface CustomerRow {
   name: string;
   email: string;
   phone: string | null;
+  phoneVerified?: boolean;
   isActive: boolean;
   emailVerified: boolean;
   createdAt: string;
@@ -107,7 +108,16 @@ export default function MainAdminCustomersPage() {
                   <div className="min-w-0">
                     <div className="truncate font-bold text-slate-900">{c.name}</div>
                     <div className="truncate text-xs text-slate-500">{c.email}</div>
-                    {c.phone && <div className="text-xs text-slate-500">{c.phone}</div>}
+                    {c.phone && (
+                      <div className="mt-0.5 flex items-center gap-1.5 text-xs text-slate-600">
+                        <span>+91 {c.phone}</span>
+                        {c.phoneVerified && (
+                          <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-50 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700 ring-1 ring-emerald-200">
+                            <BadgeCheck className="h-3 w-3" /> Verified
+                          </span>
+                        )}
+                      </div>
+                    )}
                   </div>
                   <span
                     className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold ${
@@ -180,7 +190,24 @@ export default function MainAdminCustomersPage() {
                   <tr key={c.id} className="hover:bg-slate-50/70">
                     <td className="py-3.5 pr-4 pl-5 font-semibold text-slate-900">{c.name}</td>
                     <td className="px-4 py-3.5 text-slate-600">{c.email}</td>
-                    <td className="px-4 py-3.5 text-slate-600">{c.phone ?? '—'}</td>
+                    <td className="px-4 py-3.5 text-slate-600">
+                      {c.phone ? (
+                        <div className="inline-flex items-center gap-1.5">
+                          <span className="font-medium text-slate-800">+91 {c.phone}</span>
+                          {c.phoneVerified ? (
+                            <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-50 px-2 py-0.5 text-[10.5px] font-bold text-emerald-700 ring-1 ring-emerald-200">
+                              <BadgeCheck className="h-3 w-3" /> Verified
+                            </span>
+                          ) : (
+                            <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[10.5px] font-semibold text-amber-700">
+                              Unverified
+                            </span>
+                          )}
+                        </div>
+                      ) : (
+                        '—'
+                      )}
+                    </td>
                     <td className="px-4 py-3.5 text-center font-semibold">{c._count.orders}</td>
                     <td className="px-4 py-3.5 text-center">
                       <span

@@ -2,7 +2,7 @@ import { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { UserRole } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
-import { ok, created, badRequest, handleApiError } from '@/lib/api-response';
+import { ok, created, badRequest, forbidden, handleApiError } from '@/lib/api-response';
 import { requireAuth } from '@/lib/auth';
 import { formatOrderCode } from '@/lib/order-helpers';
 import {
@@ -10,7 +10,10 @@ import {
   haversineDistanceKm,
   isBranchCurrentlyOpen,
 } from '@/lib/geo';
-import { sendWhatsAppOrderConfirmation } from '@/lib/whatsapp';
+import {
+  isWhatsAppConfigured,
+  sendWhatsAppOrderConfirmation,
+} from '@/lib/whatsapp';
 
 export async function GET(req: NextRequest) {
   try {
@@ -71,6 +74,11 @@ const batchOrderSchema = z.object({
 export async function POST(req: NextRequest) {
   try {
     const user = await requireAuth(req, [UserRole.CUSTOMER]);
+    if (isWhatsAppConfigured() && !user.phoneVerified) {
+      return forbidden(
+        'Please verify your mobile number via WhatsApp OTP before placing an order.'
+      );
+    }
     const body = await req.json();
 
     let deliveryAddress: string;

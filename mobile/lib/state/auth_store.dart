@@ -29,6 +29,10 @@ class AuthStore extends ChangeNotifier {
   bool get initialized => _initialized;
   bool get onboardingSeen => _onboardingSeen;
   bool get isAuthenticated => _user != null;
+  bool get isPhoneVerified =>
+      _user != null &&
+      _user!.phoneVerified &&
+      (_user!.phone?.trim().isNotEmpty ?? false);
   UserModel? get user => _user;
   String? get selectedCityId => _selectedCityId;
   double? get latitude => _latitude;
@@ -230,6 +234,25 @@ class AuthStore extends ChangeNotifier {
       await _clearSession();
       rethrow;
     }
+  }
+
+  Future<int> sendPhoneOtp(String phone) async {
+    final data = await api.post('/api/auth/phone/send-otp', {
+      'phone': phone.trim(),
+    });
+    return (data['cooldownSeconds'] as num?)?.toInt() ?? 60;
+  }
+
+  Future<void> verifyPhoneOtp({
+    required String phone,
+    required String code,
+  }) async {
+    final data = await api.post('/api/auth/phone/verify-otp', {
+      'phone': phone.trim(),
+      'code': code.trim(),
+    });
+    _user = UserModel.fromJson(data['user'] as Map<String, dynamic>);
+    notifyListeners();
   }
 
   Future<void> updateProfile({

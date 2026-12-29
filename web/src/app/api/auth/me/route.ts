@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
 import { ok, forbidden, handleApiError } from '@/lib/api-response';
 import { requireAuth, SESSION_COOKIE_NAME } from '@/lib/auth';
+import { cleanTenDigitIndianPhone } from '@/lib/whatsapp';
 
 export async function GET(req: NextRequest) {
   try {
@@ -24,17 +25,32 @@ export async function PATCH(req: NextRequest) {
     const body = await req.json();
     const data = updateProfileSchema.parse(body);
 
+    const incomingPhone =
+      data.phone === undefined
+        ? undefined
+        : data.phone === null || data.phone.trim() === ''
+          ? null
+          : cleanTenDigitIndianPhone(data.phone) ?? data.phone.trim();
+
+    const phoneChanged =
+      incomingPhone !== undefined &&
+      (incomingPhone ?? '') !== (authUser.phone ?? '');
+
     const updated = await prisma.user.update({
       where: { id: authUser.id },
       data: {
         name: data.name?.trim(),
-        phone: data.phone === undefined ? undefined : data.phone?.trim() ?? null,
+        phone: incomingPhone,
+        ...(phoneChanged
+          ? { phoneVerified: false, phoneVerifiedAt: null }
+          : {}),
       },
       select: {
         id: true,
         name: true,
         email: true,
         phone: true,
+        phoneVerified: true,
         role: true,
         branchId: true,
       },

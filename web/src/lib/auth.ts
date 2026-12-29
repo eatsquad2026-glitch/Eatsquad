@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import { SignJWT, jwtVerify } from 'jose';
 import { cookies } from 'next/headers';
 import { NextRequest } from 'next/server';
@@ -74,6 +75,7 @@ export async function getAuthenticatedUser(req?: NextRequest) {
       name: true,
       email: true,
       phone: true,
+      phoneVerified: true,
       role: true,
       branchId: true,
       isActive: true,
@@ -115,4 +117,16 @@ export async function requireBranchAdmin(req: NextRequest) {
     throw new HttpError(403, 'No restaurant branch assigned to this account');
   }
   return { ...user, branchId: user.branchId };
+}
+
+export function hashPhoneOtp(
+  userId: string,
+  phone10: string,
+  code: string
+): string {
+  const secret = Buffer.from(getJwtSecret());
+  return crypto
+    .createHmac('sha256', secret)
+    .update(`${userId}:${phone10}:${code}`)
+    .digest('hex');
 }

@@ -50,6 +50,7 @@ export async function POST(req: NextRequest) {
         name: user.name,
         email: user.email,
         phone: user.phone,
+        phoneVerified: user.phoneVerified,
         role: user.role,
         branchId: user.branchId,
         branch: user.branch,

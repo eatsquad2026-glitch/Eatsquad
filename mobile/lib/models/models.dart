@@ -3,6 +3,7 @@ class UserModel {
   final String name;
   final String email;
   final String? phone;
+  final bool phoneVerified;
   final String role;
 
   const UserModel({
@@ -10,6 +11,7 @@ class UserModel {
     required this.name,
     required this.email,
     this.phone,
+    this.phoneVerified = false,
     required this.role,
   });
 
@@ -19,6 +21,7 @@ class UserModel {
       name: (json['name'] as String?) ?? '',
       email: (json['email'] as String?) ?? '',
       phone: json['phone'] as String?,
+      phoneVerified: json['phoneVerified'] == true,
       role: (json['role'] as String?) ?? 'CUSTOMER',
     );
   }

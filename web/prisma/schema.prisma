@@ -17,6 +17,7 @@ enum UserRole {
 enum TokenType {
   EMAIL_VERIFY
   PASSWORD_RESET
+  PHONE_OTP
 }
 
 enum OrderStatus {
@@ -40,6 +41,8 @@ model User {
   name            String
   email           String    @unique
   phone           String?
+  phoneVerified   Boolean   @default(false)
+  phoneVerifiedAt DateTime?
   passwordHash    String?
   googleId        String?   @unique
   emailVerified   Boolean   @default(false)

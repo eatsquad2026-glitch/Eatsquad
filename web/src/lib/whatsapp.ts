@@ -1,6 +1,22 @@
-const GRAPH_VERSION = 'v25.0';
+const DEFAULT_GRAPH_VERSION = 'v22.0';
 
-function normalizeIndianPhone(raw: string): string {
+export function cleanTenDigitIndianPhone(raw: string): string | null {
+  const digits = raw.replace(/\D/g, '');
+  if (digits.length === 10 && /^[6-9]\d{9}$/.test(digits)) {
+    return digits;
+  }
+  if (digits.length === 11 && digits.startsWith('0') && /^[6-9]\d{9}$/.test(digits.slice(1))) {
+    return digits.slice(1);
+  }
+  if (digits.length === 12 && digits.startsWith('91') && /^[6-9]\d{9}$/.test(digits.slice(2))) {
+    return digits.slice(2);
+  }
+  return null;
+}
+
+export function normalizeIndianPhone(raw: string): string {
+  const ten = cleanTenDigitIndianPhone(raw);
+  if (ten) return `91${ten}`;
   const digits = raw.replace(/\D/g, '');
   if (digits.length === 10) return `91${digits}`;
   if (digits.startsWith('0') && digits.length === 11) return `91${digits.slice(1)}`;
@@ -10,80 +26,196 @@ function normalizeIndianPhone(raw: string): string {
 function getWhatsAppConfig() {
   const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID?.trim();
   const token = process.env.WHATSAPP_TOKEN?.trim();
+  const graphVersion =
+    process.env.WHATSAPP_GRAPH_VERSION?.trim() || DEFAULT_GRAPH_VERSION;
   if (!phoneNumberId || !token) return null;
-  return { phoneNumberId, token };
+  return { phoneNumberId, token, graphVersion };
 }
 
-async function callGraphApi(payload: Record<string, unknown>): Promise<boolean> {
+export function isWhatsAppConfigured(): boolean {
+  return getWhatsAppConfig() !== null;
+}
+
+interface GraphCallResult {
+  ok: boolean;
+  status?: number;
+  metaCode?: number;
+  metaMessage?: string;
+}
+
+async function callGraphApiDetailed(
+  payload: Record<string, unknown>
+): Promise<GraphCallResult> {
   const cfg = getWhatsAppConfig();
-  if (!cfg) return false;
-
-  const res = await fetch(
-    `https://graph.facebook.com/${GRAPH_VERSION}/${cfg.phoneNumberId}/messages`,
-    {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${cfg.token}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(payload),
-      signal: AbortSignal.timeout(4500),
-    }
-  );
-
-  if (!res.ok) {
-    const errText = await res.text().catch(() => '');
-    console.error('WhatsApp Cloud API error:', res.status, errText);
-    return false;
+  if (!cfg) {
+    return {
+      ok: false,
+      metaMessage: 'WhatsApp Cloud API credentials are not configured.',
+    };
   }
-  return true;
+
+  try {
+    const res = await fetch(
+      `https://graph.facebook.com/${cfg.graphVersion}/${cfg.phoneNumberId}/messages`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${cfg.token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(8000),
+      }
+    );
+
+    if (!res.ok) {
+      const errText = await res.text().catch(() => '');
+      let metaCode: number | undefined;
+      let metaMessage: string | undefined;
+      try {
+        const parsed = JSON.parse(errText) as {
+          error?: { code?: number; message?: string };
+        };
+        metaCode = parsed.error?.code;
+        metaMessage = parsed.error?.message;
+      } catch {
+        metaMessage = errText.slice(0, 200);
+      }
+      console.error('WhatsApp Cloud API error:', res.status, metaCode, metaMessage);
+      return {
+        ok: false,
+        status: res.status,
+        metaCode,
+        metaMessage: metaMessage || `WhatsApp API error (${res.status})`,
+      };
+    }
+
+    return { ok: true, status: res.status };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'Network error calling WhatsApp API';
+    console.error('WhatsApp Cloud API request failed:', msg);
+    return { ok: false, metaMessage: msg };
+  }
 }
 
-export async function sendWhatsAppText(toRaw: string, body: string): Promise<boolean> {
+export async function sendWhatsAppText(
+  toRaw: string,
+  body: string
+): Promise<boolean> {
   const to = normalizeIndianPhone(toRaw);
   if (!to) return false;
 
-  return callGraphApi({
+  const res = await callGraphApiDetailed({
     messaging_product: 'whatsapp',
     to,
     type: 'text',
     text: { body },
   });
+  return res.ok;
 }
 
-export async function sendWhatsAppOtp(toRaw: string, otpCode: string): Promise<boolean> {
+export async function sendWhatsAppOtpDetailed(
+  toRaw: string,
+  otpCode: string
+): Promise<GraphCallResult> {
   const to = normalizeIndianPhone(toRaw);
-  if (!to) return false;
+  if (!to) {
+    return { ok: false, metaMessage: 'Invalid phone number.' };
+  }
 
   const templateName = process.env.WHATSAPP_OTP_TEMPLATE?.trim();
   if (templateName) {
-    return callGraphApi({
-      messaging_product: 'whatsapp',
-      to,
-      type: 'template',
-      template: {
-        name: templateName,
-        language: { code: 'en' },
-        components: [
-          {
-            type: 'body',
-            parameters: [{ type: 'text', text: otpCode }],
+    const configuredLang = process.env.WHATSAPP_OTP_TEMPLATE_LANG?.trim();
+    const langCandidates = Array.from(
+      new Set([configuredLang, 'en_US', 'en', 'en_GB'].filter(Boolean))
+    ) as string[];
+
+    let lastResult: GraphCallResult = { ok: false };
+
+    for (const lang of langCandidates) {
+      // 1) Try standard Meta Authentication template (Body {{1}} + Copy Code URL button)
+      const authPayload = {
+        messaging_product: 'whatsapp',
+        to,
+        type: 'template',
+        template: {
+          name: templateName,
+          language: { code: lang },
+          components: [
+            {
+              type: 'body',
+              parameters: [{ type: 'text', text: otpCode }],
+            },
+            {
+              type: 'button',
+              sub_type: 'url',
+              index: '0',
+              parameters: [{ type: 'text', text: otpCode }],
+            },
+          ],
+        },
+      };
+
+      const res = await callGraphApiDetailed(authPayload);
+      if (res.ok) return res;
+      lastResult = res;
+
+      // 132001 = template does not exist in this language translation -> try next language code
+      if (res.metaCode === 132001) {
+        continue;
+      }
+
+      // 132000 / 132012 / 132018 = component/parameter mismatch (e.g. body-only template without button)
+      if (
+        res.metaCode === 132000 ||
+        res.metaCode === 132012 ||
+        res.metaCode === 132018
+      ) {
+        const bodyOnlyRes = await callGraphApiDetailed({
+          messaging_product: 'whatsapp',
+          to,
+          type: 'template',
+          template: {
+            name: templateName,
+            language: { code: lang },
+            components: [
+              {
+                type: 'body',
+                parameters: [{ type: 'text', text: otpCode }],
+              },
+            ],
           },
-          {
-            type: 'button',
-            sub_type: 'url',
-            index: '0',
-            parameters: [{ type: 'text', text: otpCode }],
-          },
-        ],
-      },
-    });
+        });
+        if (bodyOnlyRes.ok) return bodyOnlyRes;
+        lastResult = bodyOnlyRes;
+        if (bodyOnlyRes.metaCode === 132001) {
+          continue;
+        }
+      }
+
+      // Other errors (auth failure, invalid recipient, rate limit) -> stop retrying languages
+      break;
+    }
+
+    return lastResult;
   }
 
-  return sendWhatsAppText(
+  return callGraphApiDetailed({
+    messaging_product: 'whatsapp',
     to,
-    `Your EatSquad verification code is ${otpCode}. Do not share this code with anyone.`
-  );
+    type: 'text',
+    text: {
+      body: `Your EatSquad verification code is ${otpCode}. It expires in 10 minutes. Do not share this code with anyone.`,
+    },
+  });
+}
+
+export async function sendWhatsAppOtp(
+  toRaw: string,
+  otpCode: string
+): Promise<boolean> {
+  const res = await sendWhatsAppOtpDetailed(toRaw, otpCode);
+  return res.ok;
 }
 
 export async function sendWhatsAppOrderConfirmation(params: {
@@ -99,13 +231,14 @@ export async function sendWhatsAppOrderConfirmation(params: {
 
   const templateName = process.env.WHATSAPP_ORDER_TEMPLATE?.trim();
   if (templateName) {
-    return callGraphApi({
+    const lang = process.env.WHATSAPP_ORDER_TEMPLATE_LANG?.trim() || 'en_US';
+    const res = await callGraphApiDetailed({
       messaging_product: 'whatsapp',
       to,
       type: 'template',
       template: {
         name: templateName,
-        language: { code: 'en' },
+        language: { code: lang },
         components: [
           {
             type: 'body',
@@ -120,6 +253,7 @@ export async function sendWhatsAppOrderConfirmation(params: {
         ],
       },
     });
+    return res.ok;
   }
 
   const text = [
