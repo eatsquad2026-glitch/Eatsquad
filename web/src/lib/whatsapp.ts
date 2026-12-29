@@ -197,6 +197,20 @@ export async function sendWhatsAppOtpDetailed(
       break;
     }
 
+    // If template is still PENDING Meta review (132001), fall back to direct text message
+    // (delivers immediately whenever recipient has an open 24h chat window with +91 63837 64108)
+    if (lastResult.metaCode === 132001) {
+      const textFallback = await callGraphApiDetailed({
+        messaging_product: 'whatsapp',
+        to,
+        type: 'text',
+        text: {
+          body: `*${otpCode}* is your EatSquad verification code. It expires in 10 minutes. Do not share this code with anyone.`,
+        },
+      });
+      if (textFallback.ok) return textFallback;
+    }
+
     return lastResult;
   }
 
