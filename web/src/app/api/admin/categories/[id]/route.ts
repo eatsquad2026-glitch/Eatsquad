@@ -25,15 +25,37 @@ export async function PATCH(
     const existing = await prisma.category.findUnique({ where: { id } });
     if (!existing) return notFound('Category not found');
 
+    const nextName = data.name?.trim();
+    const nextBranchId =
+      data.branchId === undefined ? existing.branchId : data.branchId || null;
+
+    if (nextName) {
+      const duplicate = await prisma.category.findFirst({
+        where: {
+          id: { not: id },
+          branchId: nextBranchId,
+          isActive: true,
+          name: { equals: nextName, mode: 'insensitive' },
+        },
+      });
+      if (duplicate) {
+        return badRequest(`Category "${nextName}" already exists for this hotel.`);
+      }
+    }
+
     const category = await prisma.category.update({
       where: { id },
       data: {
-        name: data.name?.trim(),
-        branchId: data.branchId === undefined ? undefined : data.branchId || null,
+        name: nextName,
+        branchId:
+          data.branchId === undefined ? undefined : data.branchId || null,
         sortOrder: data.sortOrder,
         isActive: data.isActive,
       },
-      include: { branch: { select: { id: true, name: true } } },
+      include: {
+        branch: { select: { id: true, name: true } },
+        _count: { select: { menuItems: { where: { isActive: true } } } },
+      },
     });
 
     return ok({ category });
@@ -49,20 +71,33 @@ export async function DELETE(
   try {
     await requireAuth(req, [UserRole.MAIN_ADMIN]);
     const { id } = await context.params;
+    const { searchParams } = new URL(req.url);
+    const unlinkItems = searchParams.get('unlinkItems') === 'true';
 
     const existing = await prisma.category.findUnique({
       where: { id },
-      include: { _count: { select: { menuItems: { where: { isActive: true } } } } },
+      include: {
+        _count: { select: { menuItems: { where: { isActive: true } } } },
+      },
     });
     if (!existing) return notFound('Category not found');
 
-    if (existing._count.menuItems > 0) {
+    if (existing._count.menuItems > 0 && !unlinkItems) {
       return badRequest(
-        'Cannot delete category while it still has active food items. Delete or reassign those items first.'
+        'Cannot delete category while it still has active food items. Reassign those items or confirm unlinking.'
       );
     }
 
-    const totalItemsEver = await prisma.menuItem.count({ where: { categoryId: id } });
+    if (unlinkItems) {
+      await prisma.menuItem.updateMany({
+        where: { categoryId: id },
+        data: { categoryId: null },
+      });
+    }
+
+    const totalItemsEver = await prisma.menuItem.count({
+      where: { categoryId: id },
+    });
     if (totalItemsEver > 0) {
       await prisma.category.update({ where: { id }, data: { isActive: false } });
     } else {

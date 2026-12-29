@@ -186,6 +186,7 @@ class BranchMenuScreen extends StatefulWidget {
 class _BranchMenuScreenState extends State<BranchMenuScreen> {
   static final Map<String, List<MenuItemModel>> _menuCache = {};
   static final Map<String, BranchModel> _branchCache = {};
+  static final Map<String, List<CategoryModel>> _categoriesCache = {};
 
   final TextEditingController _searchController = TextEditingController();
 
@@ -193,6 +194,7 @@ class _BranchMenuScreenState extends State<BranchMenuScreen> {
   String? _error;
 
   BranchModel? _fullBranch;
+  List<CategoryModel> _branchCategories = [];
   List<MenuItemModel> _items = [];
   bool _applyCategoryFilter = true;
   String _selectedCategoryId = 'all';
@@ -204,6 +206,7 @@ class _BranchMenuScreenState extends State<BranchMenuScreen> {
     super.initState();
     final cachedItems = _menuCache[widget.branch.id];
     _fullBranch = _branchCache[widget.branch.id] ?? widget.branch;
+    _branchCategories = _categoriesCache[widget.branch.id] ?? const [];
     if (cachedItems != null) {
       _items = cachedItems;
       _loading = false;
@@ -233,16 +236,22 @@ class _BranchMenuScreenState extends State<BranchMenuScreen> {
       final branch = BranchModel.fromJson(
         data['branch'] as Map<String, dynamic>,
       );
+      final categories = ((data['categories'] as List<dynamic>?) ?? [])
+          .whereType<Map<String, dynamic>>()
+          .map(CategoryModel.fromJson)
+          .toList();
       final items = ((data['menuItems'] as List<dynamic>?) ?? [])
           .map((e) => MenuItemModel.fromJson(e as Map<String, dynamic>))
           .toList();
 
       _branchCache[widget.branch.id] = branch;
+      _categoriesCache[widget.branch.id] = categories;
       _menuCache[widget.branch.id] = items;
 
       if (!mounted) return;
       setState(() {
         _fullBranch = branch;
+        _branchCategories = categories;
         _items = items;
         _loading = false;
       });
@@ -280,62 +289,190 @@ class _BranchMenuScreenState extends State<BranchMenuScreen> {
       list = list.where((item) {
         final nameMatch = item.name.toLowerCase().contains(q);
         final descMatch = item.description?.toLowerCase().contains(q) ?? false;
-        return nameMatch || descMatch;
+        final catMatch = item.categoryName.toLowerCase().contains(q);
+        return nameMatch || descMatch || catMatch;
       }).toList();
     }
     return list;
   }
 
+  String _normalizeCategoryKey(String raw) =>
+      raw.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
+
+  IconData _iconForCategoryName(String name) {
+    final lower = name.toLowerCase();
+    final norm = _normalizeCategoryKey(name);
+    if (norm.contains('seafood') ||
+        lower.contains('fish') ||
+        lower.contains('prawn') ||
+        lower.contains('crab')) {
+      return Icons.set_meal_rounded;
+    }
+    if (lower.contains('sweet') ||
+        lower.contains('dessert') ||
+        lower.contains('cake') ||
+        lower.contains('ice cream') ||
+        lower.contains('bakery') ||
+        lower.contains('payasam') ||
+        lower.contains('halwa')) {
+      return Icons.cake_rounded;
+    }
+    if (lower.contains('sandwich') ||
+        lower.contains('burger') ||
+        lower.contains('shawarma') ||
+        lower.contains('roll') ||
+        lower.contains('wrap') ||
+        lower.contains('toast') ||
+        lower.contains('snack')) {
+      return Icons.lunch_dining_rounded;
+    }
+    if (lower.contains('pizza') || lower.contains('pasta')) {
+      return Icons.local_pizza_rounded;
+    }
+    if (lower.contains('biryani') ||
+        lower.contains('briyani') ||
+        lower.contains('pulao') ||
+        lower.contains('mandi')) {
+      return Icons.rice_bowl_rounded;
+    }
+    if (lower.contains('starter') ||
+        lower.contains('tandoori') ||
+        lower.contains('grill') ||
+        lower.contains('fry') ||
+        lower.contains('kebab') ||
+        lower.contains('65')) {
+      return Icons.local_fire_department_rounded;
+    }
+    if (lower.contains('parotta') ||
+        lower.contains('dosa') ||
+        lower.contains('idli') ||
+        lower.contains('idly') ||
+        lower.contains('roti') ||
+        lower.contains('naan') ||
+        lower.contains('tiffin') ||
+        lower.contains('breakfast')) {
+      return Icons.bakery_dining_rounded;
+    }
+    if (lower.contains('meal') ||
+        lower.contains('thali') ||
+        lower.contains('combo') ||
+        lower.contains('lunch')) {
+      return Icons.dinner_dining_rounded;
+    }
+    if (lower.contains('rice') ||
+        lower.contains('noodle') ||
+        lower.contains('chinese')) {
+      return Icons.ramen_dining_rounded;
+    }
+    if (lower.contains('gravy') ||
+        lower.contains('curry') ||
+        lower.contains('masala') ||
+        lower.contains('soup')) {
+      return Icons.soup_kitchen_rounded;
+    }
+    if (lower.contains('drink') ||
+        lower.contains('juice') ||
+        lower.contains('shake') ||
+        lower.contains('tea') ||
+        lower.contains('coffee') ||
+        lower.contains('beverage') ||
+        lower.contains('mojito')) {
+      return Icons.local_cafe_rounded;
+    }
+    return Icons.restaurant_menu_rounded;
+  }
+
   List<_MenuCategoryGroup> _buildCategories(List<MenuItemModel> source) {
-    final buckets = <String, List<MenuItemModel>>{};
-    final customBuckets = <String, List<MenuItemModel>>{};
-    final customLabels = <String, String>{};
+    // 1. Register hotel's explicit categories first (preserving branch sortOrder, then item order)
+    final explicitOrder = <String>[];
+    final explicitLabels = <String, String>{};
+    final explicitBuckets = <String, List<MenuItemModel>>{};
+    final normToExplicitKey = <String, String>{};
+
+    void registerExplicitCategory(String rawName) {
+      final trimmed = rawName.trim();
+      if (trimmed.isEmpty) return;
+      final lower = trimmed.toLowerCase();
+      if (lower == 'specials') return;
+      final key = 'cat:$lower';
+      if (!explicitLabels.containsKey(key)) {
+        explicitOrder.add(key);
+        explicitLabels[key] = trimmed;
+        final norm = _normalizeCategoryKey(trimmed);
+        if (norm.isNotEmpty) {
+          normToExplicitKey.putIfAbsent(norm, () => key);
+        }
+      }
+    }
+
+    for (final c in _branchCategories) {
+      registerExplicitCategory(c.name);
+    }
+    for (final item in source) {
+      if (item.categoryName.trim().isNotEmpty) {
+        registerExplicitCategory(item.categoryName);
+      }
+    }
+
+    // 2. Bucket items: explicit hotel category always wins; uncategorized items fall back to rules
+    final ruleBuckets = <String, List<MenuItemModel>>{};
     final specials = <MenuItemModel>[];
 
     for (final item in source) {
       final explicitCat = item.categoryName.trim();
       if (explicitCat.isNotEmpty) {
-        final explicitLower = explicitCat.toLowerCase();
-        if (explicitLower == 'specials') {
+        final lower = explicitCat.toLowerCase();
+        if (lower == 'specials') {
           specials.add(item);
-          continue;
-        }
-        String? ruleId;
-        for (final rule in _kCategoryRules) {
-          if (rule.label.toLowerCase() == explicitLower ||
-              rule.id == explicitLower) {
-            ruleId = rule.id;
-            break;
-          }
-        }
-        if (ruleId != null) {
-          buckets.putIfAbsent(ruleId, () => []).add(item);
         } else {
-          final key = 'custom:$explicitLower';
-          customLabels.putIfAbsent(key, () => explicitCat);
-          customBuckets.putIfAbsent(key, () => []).add(item);
+          final key = 'cat:$lower';
+          explicitBuckets.putIfAbsent(key, () => []).add(item);
         }
         continue;
       }
 
-      final lower = item.name.toLowerCase();
-      String? matchedId;
+      final lowerName = item.name.toLowerCase();
+      _MenuCategoryRule? matchedRule;
       for (final rule in _kCategoryRules) {
-        if (rule.keywords.any((k) => lower.contains(k))) {
-          matchedId = rule.id;
+        if (rule.keywords.any((k) => lowerName.contains(k))) {
+          matchedRule = rule;
           break;
         }
       }
-      if (matchedId != null) {
-        buckets.putIfAbsent(matchedId, () => []).add(item);
+      if (matchedRule != null) {
+        // Merge into hotel's explicit category if same normalized name (e.g. "Sea food" <-> "Seafood")
+        final matchingExplicitKey =
+            normToExplicitKey[_normalizeCategoryKey(matchedRule.label)] ??
+            normToExplicitKey[_normalizeCategoryKey(matchedRule.id)];
+        if (matchingExplicitKey != null) {
+          explicitBuckets.putIfAbsent(matchingExplicitKey, () => []).add(item);
+        } else {
+          ruleBuckets.putIfAbsent(matchedRule.id, () => []).add(item);
+        }
       } else {
         specials.add(item);
       }
     }
 
+    // 3. Assemble final category groups: Hotel categories -> Auto-detected standard -> Specials
     final groups = <_MenuCategoryGroup>[];
+    for (final key in explicitOrder) {
+      final list = explicitBuckets[key];
+      if (list != null && list.isNotEmpty) {
+        final label = explicitLabels[key] ?? key;
+        groups.add(
+          _MenuCategoryGroup(
+            id: key,
+            label: label,
+            items: list,
+            previewImageUrl: _firstValidImage(list),
+            fallbackIcon: _iconForCategoryName(label),
+          ),
+        );
+      }
+    }
     for (final rule in _kCategoryRules) {
-      final list = buckets[rule.id];
+      final list = ruleBuckets[rule.id];
       if (list != null && list.isNotEmpty) {
         groups.add(
           _MenuCategoryGroup(
@@ -344,19 +481,6 @@ class _BranchMenuScreenState extends State<BranchMenuScreen> {
             items: list,
             previewImageUrl: _firstValidImage(list),
             fallbackIcon: rule.fallbackIcon,
-          ),
-        );
-      }
-    }
-    for (final entry in customBuckets.entries) {
-      if (entry.value.isNotEmpty) {
-        groups.add(
-          _MenuCategoryGroup(
-            id: entry.key,
-            label: customLabels[entry.key] ?? entry.key,
-            items: entry.value,
-            previewImageUrl: _firstValidImage(entry.value),
-            fallbackIcon: Icons.restaurant_menu_rounded,
           ),
         );
       }
@@ -381,15 +505,20 @@ class _BranchMenuScreenState extends State<BranchMenuScreen> {
   ) {
     showModalBottomSheet<void>(
       context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
       backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       builder: (ctx) {
-        return SafeArea(
-          top: false,
+        final navPad = MediaQuery.of(ctx).padding.bottom;
+        return ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.of(ctx).size.height * 0.72,
+          ),
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+            padding: EdgeInsets.fromLTRB(20, 14, 20, navPad + 16),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,

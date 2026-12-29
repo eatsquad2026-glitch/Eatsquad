@@ -16,8 +16,11 @@ export async function GET(req: NextRequest) {
         isActive: true,
         ...(branchId ? { OR: [{ branchId }, { branchId: null }] } : {}),
       },
-      include: { branch: { select: { id: true, name: true } } },
-      orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+      include: {
+        branch: { select: { id: true, name: true } },
+        _count: { select: { menuItems: { where: { isActive: true } } } },
+      },
+      orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }, { name: 'asc' }],
     });
     return ok({ categories });
   } catch (err) {
@@ -28,7 +31,7 @@ export async function GET(req: NextRequest) {
 const categorySchema = z.object({
   branchId: z.string().optional().nullable(),
   name: z.string().min(2).max(80),
-  sortOrder: z.number().int().default(0),
+  sortOrder: z.number().int().optional(),
   isActive: z.boolean().default(true),
 });
 
@@ -37,13 +40,45 @@ export async function POST(req: NextRequest) {
     await requireAuth(req, [UserRole.MAIN_ADMIN]);
     const body = await req.json();
     const data = categorySchema.parse(body);
+    const trimmed = data.name.trim();
+    const targetBranchId = data.branchId || null;
+
+    const existing = await prisma.category.findFirst({
+      where: {
+        branchId: targetBranchId,
+        name: { equals: trimmed, mode: 'insensitive' },
+      },
+      include: {
+        branch: { select: { id: true, name: true } },
+        _count: { select: { menuItems: { where: { isActive: true } } } },
+      },
+    });
+
+    if (existing) {
+      if (!existing.isActive) {
+        const reactivated = await prisma.category.update({
+          where: { id: existing.id },
+          data: { isActive: true, name: trimmed },
+          include: {
+            branch: { select: { id: true, name: true } },
+            _count: { select: { menuItems: { where: { isActive: true } } } },
+          },
+        });
+        return ok({ category: reactivated });
+      }
+      return ok({ category: existing });
+    }
 
     const category = await prisma.category.create({
       data: {
-        branchId: data.branchId || null,
-        name: data.name.trim(),
-        sortOrder: data.sortOrder,
+        branchId: targetBranchId,
+        name: trimmed,
+        sortOrder: data.sortOrder ?? 50,
         isActive: data.isActive,
+      },
+      include: {
+        branch: { select: { id: true, name: true } },
+        _count: { select: { menuItems: { where: { isActive: true } } } },
       },
     });
     return created({ category });

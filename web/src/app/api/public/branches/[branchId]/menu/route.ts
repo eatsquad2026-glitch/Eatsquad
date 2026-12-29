@@ -14,10 +14,22 @@ export async function GET(
     const vegFilter = searchParams.get('veg');
     const categoryId = searchParams.get('categoryId');
 
-    const [branch, menuItems] = await Promise.all([
+    const [branch, categories, menuItems] = await Promise.all([
       prisma.branch.findFirst({
         where: { id: branchId, isServiceActive: true },
         include: { city: true },
+      }),
+      prisma.category.findMany({
+        where: {
+          isActive: true,
+          OR: [{ branchId }, { branchId: null }],
+        },
+        select: {
+          id: true,
+          name: true,
+          sortOrder: true,
+        },
+        orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }, { name: 'asc' }],
       }),
       prisma.menuItem.findMany({
         where: {
@@ -69,7 +81,7 @@ export async function GET(
           closedDays: branch.closedDays,
         }),
       },
-      categories: [],
+      categories,
       menuItems,
     });
   } catch (err) {

@@ -12,7 +12,10 @@ export async function GET(req: NextRequest) {
         isActive: true,
         OR: [{ branchId: user.branchId }, { branchId: null }],
       },
-      orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+      include: {
+        _count: { select: { menuItems: { where: { isActive: true } } } },
+      },
+      orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }, { name: 'asc' }],
     });
     return ok({ categories });
   } catch (err) {
@@ -22,7 +25,7 @@ export async function GET(req: NextRequest) {
 
 const categorySchema = z.object({
   name: z.string().min(2).max(80),
-  sortOrder: z.number().int().default(0),
+  sortOrder: z.number().int().optional(),
 });
 
 export async function POST(req: NextRequest) {
@@ -30,13 +33,41 @@ export async function POST(req: NextRequest) {
     const user = await requireBranchAdmin(req);
     const body = await req.json();
     const data = categorySchema.parse(body);
+    const trimmed = data.name.trim();
+
+    const existing = await prisma.category.findFirst({
+      where: {
+        branchId: user.branchId,
+        name: { equals: trimmed, mode: 'insensitive' },
+      },
+      include: {
+        _count: { select: { menuItems: { where: { isActive: true } } } },
+      },
+    });
+
+    if (existing) {
+      if (!existing.isActive) {
+        const reactivated = await prisma.category.update({
+          where: { id: existing.id },
+          data: { isActive: true, name: trimmed },
+          include: {
+            _count: { select: { menuItems: { where: { isActive: true } } } },
+          },
+        });
+        return ok({ category: reactivated });
+      }
+      return ok({ category: existing });
+    }
 
     const category = await prisma.category.create({
       data: {
         branchId: user.branchId,
-        name: data.name.trim(),
-        sortOrder: data.sortOrder,
+        name: trimmed,
+        sortOrder: data.sortOrder ?? 50,
         isActive: true,
+      },
+      include: {
+        _count: { select: { menuItems: { where: { isActive: true } } } },
       },
     });
     return created({ category });
