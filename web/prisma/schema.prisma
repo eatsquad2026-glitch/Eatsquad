@@ -107,7 +107,8 @@ model Branch {
   overrideMode    String   @default("AUTO") // AUTO | FORCE_OPEN | FORCE_CLOSED
   isStarRated     Boolean  @default(false)
   isPureVeg       Boolean  @default(false)
-  isBudget        Boolean  @default(false)
+  isSeafood       Boolean  @default(false)
+  isSweets        Boolean  @default(false)
   isDelayed       Boolean  @default(false) // Rush hour: "In Hours - Orders May Be Delayed"
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt

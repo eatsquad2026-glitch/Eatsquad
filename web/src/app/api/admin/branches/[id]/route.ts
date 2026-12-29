@@ -34,7 +34,8 @@ const updateBranchSchema = z.object({
   isDelayed: z.boolean().optional(),
   isStarRated: z.boolean().optional(),
   isPureVeg: z.boolean().optional(),
-  isBudget: z.boolean().optional(),
+  isSeafood: z.boolean().optional(),
+  isSweets: z.boolean().optional(),
 });
 
 export async function PATCH(
@@ -111,7 +112,8 @@ export async function PATCH(
         isDelayed: data.isDelayed,
         isStarRated: data.isStarRated,
         isPureVeg: data.isPureVeg,
-        isBudget: data.isBudget,
+        isSeafood: data.isSeafood,
+        isSweets: data.isSweets,
       },
       include: { city: { select: { id: true, name: true } } },
     });

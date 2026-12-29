@@ -53,7 +53,8 @@ class _HomeScreenState extends State<HomeScreen> {
   _RestaurantFilter _filter = _RestaurantFilter.all;
   bool _starRatedOnly = false;
   bool _pureVegOnly = false;
-  bool _budgetOnly = false;
+  bool _seafoodOnly = false;
+  bool _sweetsOnly = false;
 
   @override
   void initState() {
@@ -91,8 +92,11 @@ class _HomeScreenState extends State<HomeScreen> {
     if (_pureVegOnly) {
       list = list.where((b) => b.isPureVeg);
     }
-    if (_budgetOnly) {
-      list = list.where((b) => b.isBudget);
+    if (_seafoodOnly) {
+      list = list.where((b) => b.isSeafood);
+    }
+    if (_sweetsOnly) {
+      list = list.where((b) => b.isSweets);
     }
     if (_filter == _RestaurantFilter.open) {
       list = list.where((b) => b.isOpen);
@@ -481,7 +485,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     const SizedBox(height: 20),
                   ],
 
-                  // Three-Column Premium Filter Cards: Star Rated | Pure Veg | Budget Hotels
+                  // Four-Column Premium Filter Cards: Star Rated | Pure Veg | Seafood | Sweets
                   Padding(
                     padding: const EdgeInsets.only(bottom: 18),
                     child: Row(
@@ -505,7 +509,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             ),
                           ),
                         ),
-                        const SizedBox(width: 8),
+                        const SizedBox(width: 6),
                         Expanded(
                           child: _buildBadgeFilterTile(
                             label: 'Pure Veg',
@@ -525,23 +529,43 @@ class _HomeScreenState extends State<HomeScreen> {
                             ),
                           ),
                         ),
-                        const SizedBox(width: 8),
+                        const SizedBox(width: 6),
                         Expanded(
                           child: _buildBadgeFilterTile(
-                            label: 'Budget',
-                            subtitle: 'Value eats',
-                            accentColor: const Color(0xFF2563EB),
-                            gradientStart: const Color(0xFFEFF6FF),
+                            label: 'Seafood',
+                            subtitle: 'Fresh catch',
+                            accentColor: const Color(0xFF0891B2),
+                            gradientStart: const Color(0xFFECFEFF),
                             gradientEnd: const Color(0xFFFFFFFF),
-                            activeGradientStart: const Color(0xFFDBEAFE),
-                            activeGradientEnd: const Color(0xFFEFF6FF),
-                            badgeRingColor: const Color(0xFF60A5FA),
-                            icon: Icons.savings_rounded,
-                            iconColor: const Color(0xFF60A5FA),
-                            count: _branches.where((b) => b.isBudget).length,
-                            active: _budgetOnly,
+                            activeGradientStart: const Color(0xFFCFFAFE),
+                            activeGradientEnd: const Color(0xFFECFEFF),
+                            badgeRingColor: const Color(0xFF22D3EE),
+                            icon: Icons.set_meal_rounded,
+                            iconColor: const Color(0xFF22D3EE),
+                            count: _branches.where((b) => b.isSeafood).length,
+                            active: _seafoodOnly,
                             onTap: () => setState(
-                              () => _budgetOnly = !_budgetOnly,
+                              () => _seafoodOnly = !_seafoodOnly,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: _buildBadgeFilterTile(
+                            label: 'Sweets',
+                            subtitle: 'Sweet treats',
+                            accentColor: const Color(0xFFDB2777),
+                            gradientStart: const Color(0xFFFDF2F8),
+                            gradientEnd: const Color(0xFFFFFFFF),
+                            activeGradientStart: const Color(0xFFFCE7F3),
+                            activeGradientEnd: const Color(0xFFFDF2F8),
+                            badgeRingColor: const Color(0xFFF472B6),
+                            icon: Icons.cake_rounded,
+                            iconColor: const Color(0xFFF472B6),
+                            count: _branches.where((b) => b.isSweets).length,
+                            active: _sweetsOnly,
+                            onTap: () => setState(
+                              () => _sweetsOnly = !_sweetsOnly,
                             ),
                           ),
                         ),
@@ -714,7 +738,7 @@ class _HomeScreenState extends State<HomeScreen> {
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 200),
           curve: Curves.easeOutCubic,
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 11),
+          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 10),
           decoration: BoxDecoration(
             gradient: LinearGradient(
               begin: Alignment.topLeft,
@@ -723,7 +747,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   ? [activeGradientStart, activeGradientEnd]
                   : [gradientStart, gradientEnd],
             ),
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(16),
             border: Border.all(
               color: active
                   ? accentColor
@@ -748,15 +772,15 @@ class _HomeScreenState extends State<HomeScreen> {
                 clipBehavior: Clip.none,
                 children: [
                   Container(
-                    width: 44,
-                    height: 44,
+                    width: 40,
+                    height: 40,
                     decoration: BoxDecoration(
                       gradient: const LinearGradient(
                         begin: Alignment.topLeft,
                         end: Alignment.bottomRight,
                         colors: [Color(0xFF1F232C), Color(0xFF0A0B0E)],
                       ),
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: BorderRadius.circular(12),
                       border: Border.all(
                         color: badgeRingColor.withValues(alpha: active ? 0.95 : 0.65),
                         width: active ? 1.8 : 1.2,
@@ -773,7 +797,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     child: Icon(
                       icon,
                       color: iconColor,
-                      size: 22,
+                      size: 20,
                     ),
                   ),
                   if (active)
@@ -788,7 +812,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                         child: Icon(
                           Icons.check_circle_rounded,
-                          size: 14,
+                          size: 13,
                           color: accentColor,
                         ),
                       ),
@@ -799,7 +823,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       top: -6,
                       child: Container(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 5,
+                          horizontal: 4.5,
                           vertical: 1.5,
                         ),
                         decoration: BoxDecoration(
@@ -810,7 +834,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         child: Text(
                           '$count',
                           style: const TextStyle(
-                            fontSize: 9.5,
+                            fontSize: 9,
                             fontWeight: FontWeight.w800,
                             color: Colors.white,
                           ),
@@ -819,14 +843,14 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                 ],
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 7),
               Text(
                 label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 textAlign: TextAlign.center,
                 style: const TextStyle(
-                  fontSize: 12.5,
+                  fontSize: 11.5,
                   fontWeight: FontWeight.w800,
                   color: Color(0xFF111827),
                   letterSpacing: -0.2,
@@ -840,7 +864,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 overflow: TextOverflow.ellipsis,
                 textAlign: TextAlign.center,
                 style: TextStyle(
-                  fontSize: 10,
+                  fontSize: 9.2,
                   fontWeight: FontWeight.w600,
                   color: active
                       ? accentColor.withValues(alpha: 0.9)

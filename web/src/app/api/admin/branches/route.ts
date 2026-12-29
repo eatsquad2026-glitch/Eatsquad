@@ -53,7 +53,8 @@ const branchSchema = z.object({
   isDelayed: z.boolean().default(false),
   isStarRated: z.boolean().default(false),
   isPureVeg: z.boolean().default(false),
-  isBudget: z.boolean().default(false),
+  isSeafood: z.boolean().default(false),
+  isSweets: z.boolean().default(false),
 });
 
 async function resolveCityId(cityId?: string, cityName?: string, perKmCharge = 15) {
@@ -114,7 +115,8 @@ export async function POST(req: NextRequest) {
         isDelayed: data.isDelayed,
         isStarRated: data.isStarRated,
         isPureVeg: data.isPureVeg,
-        isBudget: data.isBudget,
+        isSeafood: data.isSeafood,
+        isSweets: data.isSweets,
       },
       include: { city: { select: { id: true, name: true } } },
     });
