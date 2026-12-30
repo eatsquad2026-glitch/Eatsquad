@@ -13,6 +13,7 @@ import {
 import {
   isWhatsAppConfigured,
   sendWhatsAppOrderConfirmation,
+  summarizeOrderItemsForWhatsApp,
 } from '@/lib/whatsapp';
 
 export async function GET(req: NextRequest) {
@@ -304,13 +305,17 @@ export async function POST(req: NextRequest) {
       const branchSummary = isMulti
         ? createdOrders.map((o) => o.branch.name).join(', ')
         : createdOrders[0].branch.name;
-      const itemsSummary = createdOrders
-        .flatMap((o) => o.items.map((i) => `${i.itemName} × ${i.quantity}`))
-        .join(', ');
+      const itemsSummary = summarizeOrderItemsForWhatsApp(
+        createdOrders.flatMap((o) =>
+          o.items.map((i) => ({ itemName: i.itemName, quantity: i.quantity }))
+        )
+      );
       const grandTotal = createdOrders.reduce((sum, o) => sum + o.totalAmount, 0);
+      // Always notify the verified customer account's WhatsApp number (avoid unsolicited messages to third-party phones)
+      const notifyPhone = user.phone?.trim() || contactPhone;
 
       await sendWhatsAppOrderConfirmation({
-        to: contactPhone,
+        to: notifyPhone,
         customerName: user.name || 'Customer',
         orderCode: summaryCode,
         branchSummary,

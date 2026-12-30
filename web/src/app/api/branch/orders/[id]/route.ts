@@ -5,6 +5,10 @@ import { prisma } from '@/lib/prisma';
 import { ok, notFound, badRequest, handleApiError } from '@/lib/api-response';
 import { requireBranchAdmin } from '@/lib/auth';
 import { canTransitionOrder, getStatusTimestampUpdate } from '@/lib/order-helpers';
+import {
+  buildStatusMilestoneNotification,
+  sendWhatsAppOrderStatusUpdate,
+} from '@/lib/whatsapp';
 
 const branchOrderUpdateSchema = z.object({
   status: z.nativeEnum(OrderStatus).optional(),
@@ -53,10 +57,38 @@ export async function PATCH(
       where: { id: order.id },
       data: updateData,
       include: {
+        branch: { select: { id: true, name: true } },
         customer: { select: { id: true, name: true, phone: true } },
         items: true,
       },
     });
+
+    try {
+      const notifyPhone =
+        updated.customer?.phone?.trim() || updated.contactPhone;
+      const statusChanged = Boolean(data.status && data.status !== order.status);
+
+      if (notifyPhone && statusChanged && data.status) {
+        const milestone = buildStatusMilestoneNotification({
+          nextStatus: data.status,
+          paymentStatus: updated.paymentStatus,
+          reason: data.reason ?? updated.rejectReason ?? updated.cancelReason,
+        });
+        if (milestone) {
+          await sendWhatsAppOrderStatusUpdate({
+            to: notifyPhone,
+            customerName: updated.customer?.name || 'Customer',
+            orderCode: updated.orderCode,
+            branchName: updated.branch?.name || 'EatSquad',
+            statusLabel: milestone.statusLabel,
+            totalAmount: milestone.zeroOutTotal ? 0 : updated.totalAmount,
+            note: milestone.note,
+          });
+        }
+      }
+    } catch (waErr) {
+      console.error('Branch order WhatsApp update skipped:', waErr);
+    }
 
     return ok({ order: updated });
   } catch (err) {

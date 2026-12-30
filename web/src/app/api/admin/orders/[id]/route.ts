@@ -5,6 +5,10 @@ import { prisma } from '@/lib/prisma';
 import { ok, notFound, badRequest, handleApiError } from '@/lib/api-response';
 import { requireAuth } from '@/lib/auth';
 import { canTransitionOrder, getStatusTimestampUpdate } from '@/lib/order-helpers';
+import {
+  buildStatusMilestoneNotification,
+  sendWhatsAppOrderStatusUpdate,
+} from '@/lib/whatsapp';
 
 const updateOrderItemPriceSchema = z.object({
   id: z.string().min(1),
@@ -136,6 +140,53 @@ export async function PATCH(
             include: includeRelations,
           });
         })();
+
+    // Send non-blocking WhatsApp update to verified customer on key milestones or post-confirmation bill revision
+    try {
+      const notifyPhone =
+        updated.customer?.phone?.trim() || updated.contactPhone;
+      const statusChanged = Boolean(data.status && data.status !== order.status);
+      const priceChanged = updated.totalAmount !== order.totalAmount;
+
+      if (notifyPhone && statusChanged && data.status) {
+        const milestone = buildStatusMilestoneNotification({
+          nextStatus: data.status,
+          paymentStatus: updated.paymentStatus,
+          reason: data.reason ?? updated.rejectReason ?? updated.cancelReason,
+          subtotal: updated.subtotal,
+          deliveryCharge: updated.deliveryCharge,
+          priceWasEdited: priceChanged,
+        });
+        if (milestone) {
+          await sendWhatsAppOrderStatusUpdate({
+            to: notifyPhone,
+            customerName: updated.customer?.name || 'Customer',
+            orderCode: updated.orderCode,
+            branchName: updated.branch?.name || 'EatSquad',
+            statusLabel: milestone.statusLabel,
+            totalAmount: milestone.zeroOutTotal ? 0 : updated.totalAmount,
+            note: milestone.note,
+          });
+        }
+      } else if (
+        notifyPhone &&
+        !statusChanged &&
+        priceChanged &&
+        order.status !== OrderStatus.PLACED
+      ) {
+        await sendWhatsAppOrderStatusUpdate({
+          to: notifyPhone,
+          customerName: updated.customer?.name || 'Customer',
+          orderCode: updated.orderCode,
+          branchName: updated.branch?.name || 'EatSquad',
+          statusLabel: 'Bill Amount Updated',
+          totalAmount: updated.totalAmount,
+          note: `Revised bill: Items Rs. ${updated.subtotal} + Delivery Rs. ${updated.deliveryCharge}.`,
+        });
+      }
+    } catch (waErr) {
+      console.error('Admin order WhatsApp update skipped:', waErr);
+    }
 
     return ok({ order: updated });
   } catch (err) {
